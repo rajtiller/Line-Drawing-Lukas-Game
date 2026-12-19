@@ -65,7 +65,7 @@ label{font-weight:700}
 .words{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
 .words span{background:var(--paper);color:#121a3a;border:2px dashed var(--line);border-radius:10px;padding:2px 10px;font-weight:700}
 .words span.decoy{text-decoration:line-through;opacity:.6}
-@media(max-width:760px){.setup,.play{grid-template-columns:minmax(0,1fr)}.card b{font-size:38px}}
+@media(max-width:760px){.setup,.play{grid-template-columns:minmax(0,1fr)}.play .side{order:-1}.play .card{transform:none}.card b{font-size:38px}}
 @media(prefers-reduced-motion:reduce){.card{transform:none}}
 </style>
 </head>
@@ -159,7 +159,7 @@ function vSetup(){
   <div class="row"><button id="add" ${st.names.length>=8?"disabled":""}>Add player</button></div>
   <hr style="border:0;border-top:2px dashed var(--line);margin:18px 0">
   <div class="opt"><label>Board</label><div class="seg">${lv("easy","Easy: a web of lines")}${lv("hard","Hard: random scribbles")}</div></div>
-  <div class="opt"><label for="decoys">Decoy word cards added to the pile</label><select id="decoys">${[0,1,2,3,4,5,6,8].map(v=>`<option ${v==st.decoys?"selected":""}>${v}</option>`).join("")}</select></div>
+  <div class="opt"><label for="decoys">Decoy word cards added to the pile</label><select id="decoys">${[0,1,2,3,4,5,6,8].map(v=>`<option ${v==st.decoys?"selected":""}>${v}</option>`).join("")}</select><p class="hint" id="dhint">${st.names.length<=2&&st.decoys==0?"With only 2 players, add decoys or the guess is obvious.":"Decoys make matching harder."}</p></div>
   <div class="opt"><label for="rerolls">New boards each player may ask for</label><select id="rerolls">${[0,1,2,3,5].map(v=>`<option ${v==st.rerolls?"selected":""}>${v}</option>`).join("")}</select></div>
   <button class="go" id="start">Deal the cards</button>
  </section>
@@ -210,7 +210,7 @@ function bindBoard(segs,p){
  svg.onpointerup=svg.onpointercancel=()=>{if(mode&&batch.length)undoStack.push(batch);mode=null;snap()};
  document.getElementById("undo").onclick=()=>{const b=undoStack.pop();if(!b)return;
   for(const[k,i]of b.reverse())p.traced=k==="add"?p.traced.filter(x=>x!==i):[...p.traced,i];sync();snap()};
- document.getElementById("clear").onclick=()=>{if(!p.traced.length)return;undoStack.push(p.traced.map(i=>["add",i]));p.traced=[];sync();snap()};
+ document.getElementById("clear").onclick=()=>{if(!p.traced.length)return;undoStack.push(p.traced.map(i=>["del",i]));p.traced=[];sync();snap()};
  document.getElementById("reroll").onclick=()=>{if(!p.rerollsLeft)return;p.rerollsLeft--;p.seed=Math.floor(Math.random()*1e9);p.traced=[];undoStack=[];render()};
  document.getElementById("done").onclick=()=>{undoStack=[];st.turn++;if(st.turn>=st.players.length){st.turn=0;st.phase="mpass"}else st.phase="pass";render();scrollTo(0,0)};
 }
@@ -227,11 +227,11 @@ const L=i=>String.fromCharCode(65+i);
 function vMatch(){
  const me=st.turn,g=st.guesses[me]||(st.guesses[me]={});
  app.innerHTML=`<h2>${esc(st.players[me].name)}, match the drawings</h2>
- <p class="hint">Pick a word for each board. Your own board is marked. Each word can only be used once.</p>
- <div class="words">${st.allWords.map(w=>`<span>${esc(w)}</span>`).join("")}</div>
+ <p class="hint">Pick a word for each board. Your own board and word are left out. Each word can only be used once.</p>
+ <div class="words">${st.allWords.filter(w=>w!==st.players[me].word).map(w=>`<span>${esc(w)}</span>`).join("")}</div>
  <div class="grid">${st.order.map((pi,b)=>{const p=st.players[pi];
   return `<div class="tile"><span class="tag">Board ${L(b)}</span>${boardSVG(makeBoard(p.seed,st.level),p.traced)}
-  ${pi===me?`<p class="hint"><b>Your drawing</b></p>`:`<select data-b="${b}" id="g${me}-${b}" aria-label="Word for board ${L(b)}"><option value="">Choose a word…</option>${st.allWords.map(w=>`<option ${g[b]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`}).join("")}</div>
+  ${pi===me?`<p class="hint"><b>Your drawing</b></p>`:`<select data-b="${b}" id="g${me}-${b}" aria-label="Word for board ${L(b)}"><option value="">Choose a word…</option>${st.allWords.filter(w=>w!==st.players[me].word).map(w=>`<option ${g[b]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`}).join("")}</div>
  <p class="row" style="margin-top:20px"><button class="go" id="lock">Lock in my guesses</button><span class="hint" id="warn"></span></p>`;
  const sync=()=>{const used=Object.values(g);app.querySelectorAll("select[data-b]").forEach(s=>{[...s.options].forEach(o=>{o.disabled=!!o.value&&used.includes(o.value)&&g[s.dataset.b]!==o.value})})};
  app.querySelectorAll("select[data-b]").forEach(s=>s.onchange=()=>{if(s.value)g[s.dataset.b]=s.value;else delete g[s.dataset.b];sync();snap()});
@@ -249,7 +249,8 @@ function score(){
 
 function vResults(){
  const tot=Object.entries(st.scores).filter(([n])=>st.players.some(p=>p.name===n)).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...tot.map(t=>t[1]));
- app.innerHTML=`<h2>${esc(tot[0][0])} leads with ${tot[0][1]} point${tot[0][1]==1?"":"s"}</h2>
+ const top=tot.filter(t=>t[1]===tot[0][1]).map(t=>t[0]),pts=`${tot[0][1]} point${tot[0][1]==1?"":"s"}`;
+ app.innerHTML=`<h2>${top.length>1?(top.length===tot.length?"Everyone is tied on "+pts:esc(top.join(" and "))+" are tied on "+pts):esc(top[0])+" leads with "+pts}</h2>
  <div class="panel"><h3>Total after round ${st.round}</h3><div class="scores">${tot.map(([n,s])=>{const i=st.players.findIndex(p=>p.name===n);
   return `<div class="bar"><b>${esc(n)}</b><span style="width:${Math.max(4,s/max*100)}%"></span><span>${s}</span></div>`}).join("")}</div>
   <p class="hint">This round: ${st.players.map((p,i)=>`${esc(p.name)} +${st.roundScores[i]}`).join(", ")}</p></div>
@@ -278,7 +279,7 @@ app.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return
  else if(t.id==="newgame"){st.scores={};st.round=0;st.phase="setup";render()}
 });
 app.addEventListener("input",e=>{const m=e.target.id.match(/^name(\d)$/);if(m){st.names[+m[1]]=e.target.value;save();snap()}});
-app.addEventListener("change",e=>{if(e.target.id==="decoys"||e.target.id==="rerolls"){st[e.target.id]=+e.target.value;save();snap()}});
+app.addEventListener("change",e=>{if(e.target.id==="decoys"||e.target.id==="rerolls"){st[e.target.id]=+e.target.value;save();if(e.target.id==="decoys")render();else snap()}});
 
 function start(d){
  st=d&&d.phase?d:fresh();
