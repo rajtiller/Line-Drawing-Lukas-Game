@@ -5,11 +5,13 @@ A pass-and-play party game. Each player gets a secret word card (like "cow") and
 - **Easy:** a web of connected lines. **Hard:** random scribbles.
 - Score 1 point per drawing you match correctly, and 1 point per player who matches yours.
 
+**Play it live: https://line-drawing-pictionary.netlify.app**
+
 The whole game is one file, `index.html`, with no build step. Open it in a browser to play.
 
 ## Deploying to Netlify (when you're ready)
 
-The repo is already set up for Netlify (`netlify.toml`: no build, publish the repo root). Nothing is deployed yet. Pick either option:
+The repo is already set up for Netlify (`netlify.toml`: no build, publish the repo root). It's live at https://line-drawing-pictionary.netlify.app. To publish changes, run `netlify deploy --prod` from this folder (or connect the repo in Netlify for auto-deploys):
 
 **Option A: connect the repo (auto-deploys on every push)**
 1. Go to app.netlify.com → **Add new site** → **Import an existing project** → GitHub.
