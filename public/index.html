@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line Drawing Lukas Game</title>
+<meta name="description" content="An online party drawing game. Everyone gets a secret word and a board of random lines, draws the word by tracing only existing lines on their own phone, then everyone guesses which drawing is which.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6ff,#0c1433);--band:light-dark(#1d3fd6,#14268a);--ink:light-dark(#121a3a,#eef1ff);
+--paper:#fff;--grid:#e3e8fb;--line:#9aa8d8;--trace:#121a3a;--acc:#ffcf1f;--soft:light-dark(#dfe5fb,#1c2757);
+--muted:light-dark(#4a5580,#b4bde4);--good:light-dark(#11865a,#4fd69a);--bad:light-dark(#c62f3a,#ff7f88)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+header{background:var(--band);color:#fff;padding:14px 16px}
+header div{max-width:1100px;margin:0 auto;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font:400 40px/1.05 "Gochi Hand",cursive;margin:0}
+header p{margin:0;opacity:.85;font-size:15px}
+header .code{margin-left:auto;font-weight:800;letter-spacing:.08em;background:#ffffff22;border-radius:10px;padding:2px 10px}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+h2{font:400 38px/1.05 "Gochi Hand",cursive;margin:0 0 10px}
+h3{margin:0 0 6px;font-size:18px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 18px;border-radius:12px;border:2px solid #121a3a;background:var(--paper);color:#121a3a;font-weight:800;cursor:pointer}
+button.go{background:var(--acc)}
+button.link{border:0;background:none;color:var(--ink);text-decoration:underline;padding:8px 4px;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper);color:#121a3a;width:100%}
+input.codein{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+label{font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--soft);border-radius:18px;padding:18px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.opt{display:grid;gap:6px;margin-bottom:14px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;border-color:var(--line)}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.how ol{margin:6px 0 0;padding-left:22px}.how li{margin-bottom:6px}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
+.board{background:var(--paper);border-radius:16px;box-shadow:0 2px 0 #121a3a22,0 10px 30px #1d3fd622;aspect-ratio:1;width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.board path{stroke:var(--line);stroke-width:5}.board path.t{stroke:var(--trace);stroke-width:15}
+.card{background:var(--acc);color:#121a3a;border-radius:16px;padding:16px;border:2px solid #121a3a;transform:rotate(-1.5deg)}
+.card small{display:block;font-weight:800;font-size:13px}
+.card b{display:block;font:400 46px/1.05 "Gochi Hand",cursive;overflow-wrap:anywhere}
+.side{display:grid;gap:12px}
+.hint{color:var(--muted);font-size:15px;margin:0}
+.center{text-align:center;max-width:620px;margin:24px auto;display:grid;gap:14px;justify-items:center}
+.big{font:400 64px/1 "Gochi Hand",cursive;color:var(--band);letter-spacing:.06em}
+@media(prefers-color-scheme:dark){.big{color:var(--acc)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.tile{display:grid;gap:8px;align-content:start}
+.tile .tag{font:400 28px/1 "Gochi Hand",cursive}
+.res{display:grid;gap:4px;font-size:15px}
+.ok{color:var(--good);font-weight:800}.no{color:var(--bad);font-weight:800}
+.scores{display:grid;gap:8px;margin:12px 0}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 36px;gap:10px;align-items:center}
+.bar span:nth-child(2){height:18px;border-radius:9px;background:var(--band)}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.words span{background:var(--paper);color:#121a3a;border:2px dashed var(--line);border-radius:10px;padding:2px 10px;font-weight:700}
+.words span.decoy{text-decoration:line-through;opacity:.6}
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.people li{background:var(--paper);color:#121a3a;border-radius:999px;padding:4px 12px;font-weight:700;border:2px solid var(--line)}
+.people li.done{border-color:var(--good);background:light-dark(#e3f7ee,#d9f5e8)}
+.people li.done::before{content:"✓ ";color:#11865a}
+.people li small{font-weight:400;color:#4a5580}
+.status{display:grid;gap:10px;margin-top:6px}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#121a3a;color:#fff;padding:10px 16px;border-radius:12px;max-width:calc(100% - 32px);box-shadow:0 6px 20px #0005;display:none;z-index:5}
+#toast.show{display:block}
+.copyrow{display:flex;gap:8px;width:100%;max-width:520px}
+.copyrow input{flex:1}
+hr{border:0;border-top:2px dashed var(--line);margin:18px 0}
+@media(max-width:760px){.two,.play{grid-template-columns:minmax(0,1fr)}.play .side{display:contents}.play .card{order:-1}.play .side>:not(.card){order:1}.card{transform:none}.card b{font-size:38px}.big{font-size:52px}}
+@media(prefers-reduced-motion:reduce){.card{transform:none}}
+</style>
+</head>
+<body>
+<header><div><h1>Line Drawing</h1><p>Draw secret words using only the lines on your board.</p><span class="code" id="hcode" hidden></span></div></header>
+<main id="app"><p class="hint">Loading…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+/* ---------- boards (same generator as the server-side seeds expect) ---------- */
+const mulberry=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S=1000;
+function smooth(pts,steps){const out=[];for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2;
+ for(let k=0;k<steps;k++){const t=k/steps,t2=t*t,t3=t2*t;
+  out.push([0.5*(2*p1[0]+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
+            0.5*(2*p1[1]+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)])}}
+ out.push(pts[pts.length-1]);return out}
+const clamp=v=>Math.max(40,Math.min(S-40,v));
+const boardCache=new Map();
+function makeBoard(seed,level){
+ const key=seed+level;if(boardCache.has(key))return boardCache.get(key);
+ const r=mulberry(seed),segs=[];
+ if(level==="easy"){
+  const n=8,step=(S-120)/(n-1),P=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)P.push([60+x*step+(r()-.5)*step*.45,60+y*step+(r()-.5)*step*.45]);
+  const id=(x,y)=>P[y*n+x];
+  const edge=(a,b)=>{const bend=(r()-.5)*step*.5,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+   segs.push(smooth([a,[mx-dy/L*bend,my+dx/L*bend],b],8))};
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   if(x<n-1&&r()<.85)edge(id(x,y),id(x+1,y));
+   if(y<n-1&&r()<.85)edge(id(x,y),id(x,y+1));
+   if(x<n-1&&y<n-1&&r()<.45)r()<.5?edge(id(x,y),id(x+1,y+1)):edge(id(x+1,y),id(x,y+1));
+  }
+ }else{
+  const strokes=11+Math.floor(r()*4);
+  for(let s=0;s<strokes;s++){
+   let p=[r()*S,r()*S],a=r()*Math.PI*2;const pts=[p.map(clamp)];
+   const len=5+Math.floor(r()*6);
+   for(let i=0;i<len;i++){a+=(r()-.5)*2.4;const d=90+r()*140;p=[clamp(p[0]+Math.cos(a)*d),clamp(p[1]+Math.sin(a)*d)];pts.push(p)}
+   const line=smooth(pts,12);
+   for(let i=0;i<line.length-1;i+=7)segs.push(line.slice(i,Math.min(i+8,line.length)));
+  }
+ }
+ boardCache.set(key,segs);return segs;
+}
+const pathD=pl=>"M"+pl.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L");
+function distSeg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function nearest(segs,p,max){let best=-1,bd=max;segs.forEach((pl,i)=>{for(let k=0;k<pl.length-1;k++){const d=distSeg(p,pl[k],pl[k+1]);if(d<bd){bd=d;best=i}}});return best}
+function boardSVG(segs,traced,interactive){
+ const set=new Set(traced);
+ let g="";for(let i=1;i<10;i++){const v=i*100;g+=`<line x1="${v}" y1="0" x2="${v}" y2="${S}"/><line x1="0" y1="${v}" x2="${S}" y2="${v}"/>`}
+ const order=[...segs.keys()].sort((x,y)=>set.has(x)-set.has(y));
+ return `<svg class="board" viewBox="0 0 ${S} ${S}" ${interactive?'id="board" role="img" aria-label="Your board. Tap or drag along a line to trace it."':'role="img" aria-label="A traced board"'}>
+ <g stroke="var(--grid)" stroke-width="2">${g}</g>
+ <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(i=>`<path data-i="${i}" ${set.has(i)?'class="t"':""} d="${pathD(segs[i])}"/>`).join("")}</g></svg>`;
+}
+
+/* ---------- server ---------- */
+const app=document.getElementById("app"),toastEl=document.getElementById("toast");
+let toastT;function toast(m){toastEl.textContent=m;toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove("show"),4000)}
+let sess=null;try{sess=JSON.parse(localStorage.getItem("ldl-session")||"null")}catch(e){}
+const setSess=s=>{sess=s;try{s?localStorage.setItem("ldl-session",JSON.stringify(s)):localStorage.removeItem("ldl-session")}catch(e){}};
+async function api(action,body={}){
+ const res=await fetch("/api/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...sess,...body})});
+ let data={};try{data=await res.json()}catch(e){}
+ if(!res.ok){const err=new Error(data.error||`Server error (${res.status})`);err.status=res.status;throw err}
+ return data;
+}
+
+/* ---------- state ---------- */
+let V=null,sig="",local={round:0,seed:null,traced:[],guesses:{}},undoStack=[],pollT=null,busy=false;
+const L=i=>String.fromCharCode(65+i);
+const qs=new URLSearchParams(location.search);
+
+function signature(v){
+ return [v.phase,v.round,v.inRound,v.isHost,v.level,v.decoys,v.draw?.seed,v.draw?.done,v.guessed,
+  v.phase==="lobby"?v.players.map(p=>p.name).join("|"):""].join("~");
+}
+async function poll(){
+ if(!sess||busy)return;
+ try{const v=await api("state");apply(v)}
+ catch(e){if(e.status===403||e.status===404){setSess(null);V=null;toast(e.message);home()}else toast("Connection problem. Retrying…")}
+}
+function apply(v){
+ V=v;document.getElementById("hcode").hidden=false;document.getElementById("hcode").textContent="Game "+v.code;
+ const s=signature(v);if(s!==sig){sig=s;render()}else live();
+}
+function startPolling(){clearInterval(pollT);pollT=setInterval(poll,2000);poll()}
+async function act(action,body){busy=true;try{const v=await api(action,body);if(v&&v.phase)apply(v);return v}catch(e){toast(e.message)}finally{busy=false}}
+
+/* ---------- views ---------- */
+function home(msg){
+ clearInterval(pollT);sig="";document.getElementById("hcode").hidden=true;
+ const code=(qs.get("g")||"").toUpperCase();
+ let lv="easy";
+ app.innerHTML=`<div class="two">
+ <section class="panel">
+  <h2>Join a game</h2>
+  <form id="joinf"><div class="opt"><label for="jcode">Game code</label><input id="jcode" class="codein" maxlength="4" autocomplete="off" value="${esc(code)}" placeholder="ABCD"></div>
+  <div class="opt"><label for="jname">Your name</label><input id="jname" maxlength="16" autocomplete="nickname"></div>
+  <button class="go">Join</button></form>
+  <hr>
+  <h2>Or start a new one</h2>
+  <form id="newf"><div class="opt"><label for="hname">Your name</label><input id="hname" maxlength="16" autocomplete="nickname"></div>
+  <p class="hint">You'll get a code and a link to send to everyone else. You can change the board and decoy settings in the lobby.</p>
+  <button class="go">Create game</button></form>
+ </section>
+ <section class="how">
+  ${boardSVG(makeBoard(7,lv),[],false)}
+  <h3 style="margin-top:14px">How to play</h3>
+  <ol>
+   <li>Everyone joins on their own phone with the game code.</li>
+   <li>Each player gets a secret word, like <b>cow</b>, and their own random board.</li>
+   <li>Everyone draws at the same time, tracing <b>only the lines already on the board</b>.</li>
+   <li>Then everyone sees all the drawings, mixed with decoy words, and guesses which word goes with which drawing.</li>
+   <li>You score 1 point for each drawing you guess right, and 1 point for each player who guesses yours.</li>
+  </ol>
+ </section></div>`;
+ document.getElementById(code?"jname":"jcode").focus({preventScroll:true});
+ if(msg)toast(msg);
+ document.getElementById("joinf").onsubmit=async e=>{e.preventDefault();
+  const c=document.getElementById("jcode").value.trim().toUpperCase(),n=document.getElementById("jname").value.trim();
+  if(c.length!==4)return toast("Game codes are 4 letters.");if(!n)return toast("Enter your name.");
+  try{sess=null;const r=await api("join",{code:c,name:n});setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}catch(err){toast(err.message)}};
+ document.getElementById("newf").onsubmit=async e=>{e.preventDefault();
+  const n=document.getElementById("hname").value.trim();if(!n)return toast("Enter your name.");
+  try{sess=null;const r=await api("create",{name:n});setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}catch(err){toast(err.message)}};
+}
+
+const peopleHTML=(list,key)=>`<ul class="people">${list.map(p=>`<li class="${key&&p[key]?"done":""}">${esc(p.name)}${p.host?" <small>host</small>":""}</li>`).join("")}</ul>`;
+function statusHTML(){
+ const v=V;
+ if(v.phase==="draw"){const n=v.players.filter(p=>p.drawn).length;
+  return `<h3>${n} of ${v.players.length} finished drawing</h3>${peopleHTML(v.players,"drawn")}${v.isHost&&n<v.players.length?`<button id="skip">Don't wait: start guessing now</button>`:""}${lateHTML()}`}
+ if(v.phase==="guess"){const n=v.players.filter(p=>p.guessed).length;
+  return `<h3>${n} of ${v.players.length} locked in their guesses</h3>${peopleHTML(v.players,"guessed")}${v.isHost&&n<v.players.length?`<button id="skip">Don't wait: show results now</button>`:""}${lateHTML()}`}
+ if(v.phase==="lobby")return `<h3>${v.players.length} player${v.players.length==1?"":"s"} here</h3>${peopleHTML(v.players)}`;
+ return lateHTML();
+}
+const lateHTML=()=>V.waiting?.length?`<p class="hint">Joining next round: ${V.waiting.map(esc).join(", ")}</p>`:"";
+function live(){const el=document.getElementById("status");if(el)el.innerHTML=statusHTML()}
+
+function settingsHTML(){
+ const v=V,lv=(x,t)=>`<button data-level="${x}" aria-pressed="${v.level===x}">${t}</button>`;
+ return `<div class="opt"><label>Board</label><div class="seg">${lv("easy","Easy: a web of lines")}${lv("hard","Hard: random scribbles")}</div></div>
+ <div class="opt"><label for="decoys">Decoy word cards added to the pile</label><select id="decoys">${[0,1,2,3,4,5,6,8].map(n=>`<option ${n==v.decoys?"selected":""}>${n}</option>`).join("")}</select></div>`;
+}
+
+function vLobby(){
+ const v=V,link=location.origin+location.pathname+"?g="+v.code;
+ app.innerHTML=`<div class="center">
+  <p class="hint">Game code</p><div class="big">${esc(v.code)}</div>
+  <p>Send this link to everyone, or have them enter the code on this site.</p>
+  <div class="copyrow"><input id="link" readonly value="${esc(link)}" aria-label="Invite link"><button id="copy">Copy</button></div>
+ </div>
+ <div class="two">
+  <section class="panel"><div id="status" class="status">${statusHTML()}</div></section>
+  <section class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start" ${v.players.length<2?"disabled":""}>Start the round</button>
+   ${v.players.length<2?`<p class="hint" style="margin-top:8px">Waiting for at least one more player.</p>`:""}`
+   :`<h3>Waiting for the host to start</h3><p class="hint">Board: ${v.level==="hard"?"hard, random scribbles":"easy, a web of lines"}. ${v.decoys} decoy word${v.decoys==1?"":"s"}.</p>
+   <button class="link" id="leave">Leave this game</button>`}</section>
+ </div>`;
+}
+
+function vDraw(){
+ const v=V,d=v.draw,segs=makeBoard(d.seed,v.level);
+ if(local.round!==v.round||local.seed!==d.seed){local.round=v.round;local.seed=d.seed;local.traced=d.traced.slice();undoStack=[]}
+ if(d.done){
+  app.innerHTML=`<div class="play"><div>${boardSVG(segs,local.traced,false)}</div>
+  <aside class="side"><div class="card"><small>Your word</small><b>${esc(d.word)}</b></div>
+   <p><b>Nice. Your drawing is in.</b> Guessing starts when everyone's finished.</p>
+   <button id="edit">Keep editing</button>
+   <div id="status" class="status">${statusHTML()}</div></aside></div>`;return}
+ app.innerHTML=`<div class="play"><div id="bwrap">${boardSVG(segs,local.traced,true)}</div>
+ <aside class="side">
+  <div class="card"><small>Your secret word</small><b>${esc(d.word)}</b></div>
+  <p class="hint">Tap or drag along lines to trace them. Drag starting on a dark line to erase.</p>
+  <div class="row"><button id="undo">Undo</button><button id="clear">Clear</button></div>
+  <button id="reroll" ${d.rerollsLeft>0?"":"disabled"}>New board (${d.rerollsLeft} left)</button>
+  <button class="go" id="done">I'm done</button>
+  <div id="status" class="status">${statusHTML()}</div>
+ </aside></div>`;
+ bindBoard(segs);
+}
+
+let saveT;const saveDrawing=()=>{clearTimeout(saveT);saveT=setTimeout(()=>api("draw",{traced:local.traced}).catch(e=>toast(e.message)),500)};
+function bindBoard(segs){
+ const svg=document.getElementById("board");let mode=null,batch=null;
+ const el=i=>svg.querySelector(`path[data-i="${i}"]`);
+ const sync=()=>svg.querySelectorAll("path").forEach(x=>{const on=local.traced.includes(+x.dataset.i);x.classList.toggle("t",on);if(on)x.parentNode.appendChild(x)});
+ const pt=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S,(e.clientY-r.top)/r.height*S]};
+ const apply=i=>{if(i<0)return;const has=local.traced.includes(i);
+  if(mode==="add"&&!has){local.traced.push(i);batch.push(["add",i]);const x=el(i);x.classList.add("t");x.parentNode.appendChild(x)}
+  else if(mode==="del"&&has){local.traced=local.traced.filter(x=>x!==i);batch.push(["del",i]);el(i).classList.remove("t")}};
+ svg.onpointerdown=e=>{e.preventDefault();const i=nearest(segs,pt(e),30);mode=i>=0&&local.traced.includes(i)?"del":"add";batch=[];
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}apply(i)};
+ svg.onpointermove=e=>{if(mode)apply(nearest(segs,pt(e),24))};
+ svg.onpointerup=svg.onpointercancel=()=>{if(mode&&batch.length){undoStack.push(batch);saveDrawing()}mode=null};
+ document.getElementById("undo").onclick=()=>{const b=undoStack.pop();if(!b)return;
+  for(const[k,i]of b.reverse())local.traced=k==="add"?local.traced.filter(x=>x!==i):[...local.traced,i];sync();saveDrawing()};
+ document.getElementById("clear").onclick=()=>{if(!local.traced.length)return;undoStack.push(local.traced.map(i=>["del",i]));local.traced=[];sync();saveDrawing()};
+}
+
+function vGuess(){
+ const v=V;
+ if(local.guessRound!==v.round){local.guessRound=v.round;local.guesses={...v.guesses}}
+ if(v.guessed){
+  app.innerHTML=`<div class="center"><h2>Guesses locked in</h2><p>Results show up when everyone's done.</p><button id="unlock">Change my guesses</button>
+   <div id="status" class="status" style="justify-items:center">${statusHTML()}</div></div>`;return}
+ app.innerHTML=`<h2>Which drawing is which?</h2>
+ <p class="hint">Pick a word for each board. Your own board and word are left out, and each word can only be used once. ${v.decoys?`Some of these words are decoys that nobody drew.`:""}</p>
+ <div class="words">${v.words.map(w=>`<span>${esc(w)}</span>`).join("")}</div>
+ <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">Board ${L(i)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false)}
+  ${b.mine?`<p class="hint"><b>Your drawing</b> (${esc(v.myWord)})</p>`:`<select data-b="${i}" aria-label="Word for board ${L(i)}"><option value="">Choose a word…</option>${v.words.map(w=>`<option ${local.guesses[i]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`).join("")}</div>
+ <p class="row" style="margin-top:20px"><button class="go" id="lock">Lock in my guesses</button><span class="hint" id="warn"></span></p>
+ <div id="status" class="status">${statusHTML()}</div>`;
+ const sync=()=>{const used=Object.values(local.guesses);app.querySelectorAll("select[data-b]").forEach(s=>[...s.options].forEach(o=>{o.disabled=!!o.value&&used.includes(o.value)&&local.guesses[s.dataset.b]!==o.value}))};
+ app.querySelectorAll("select[data-b]").forEach(s=>s.onchange=()=>{if(s.value)local.guesses[s.dataset.b]=s.value;else delete local.guesses[s.dataset.b];sync();
+  api("guess",{guesses:local.guesses}).catch(e=>toast(e.message))});
+ sync();
+}
+
+function vResults(){
+ const v=V,tot=v.scores.slice().sort((a,b)=>b.total-a.total),max=Math.max(1,...tot.map(t=>t.total));
+ const top=tot.filter(t=>t.total===tot[0].total).map(t=>t.name),pts=`${tot[0].total} point${tot[0].total==1?"":"s"}`;
+ app.innerHTML=`<h2>${top.length>1?(top.length===tot.length?"Everyone is tied on "+pts:esc(top.join(" and "))+" are tied on "+pts):esc(top[0])+" leads with "+pts}</h2>
+ <div class="two"><div class="panel"><h3>Total after round ${v.round}</h3><div class="scores">${tot.map(t=>`<div class="bar"><b>${esc(t.name)}</b><span style="width:${Math.max(4,t.total/max*100)}%"></span><span>${t.total}</span></div>`).join("")}</div>
+  <p class="hint">This round: ${(v.roundScores||[]).map(s=>`${esc(s.name)} +${s.points}`).join(", ")}</p></div>
+  <div class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start">Start the next round</button>`:`<h3>Waiting for the host to start the next round</h3>`}
+   <div id="status" class="status">${statusHTML()}</div></div></div>
+ ${v.inRound?`<h3 style="margin-top:20px">The decoys were</h3><div class="words">${v.decoyWords.map(w=>`<span class="decoy">${esc(w)}</span>`).join("")||"<span>none</span>"}</div>
+ <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">${esc(b.word)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false)}
+  <div class="res"><span>Board ${L(i)}, drawn by <b>${esc(b.owner)}</b></span>
+  ${b.guesses.map(g=>`<span>${esc(g.name)}: ${g.guess===b.word?`<span class="ok">✓ ${esc(b.word)}</span>`:`<span class="no">✗ ${esc(g.guess||"no guess")}</span>`}</span>`).join("")}</div></div>`).join("")}</div>`:""}`;
+}
+
+function vLate(){
+ app.innerHTML=`<div class="center"><h2>You're in, ${esc(V.me.name)}!</h2><p>A round is already going. You'll get a word when the next round starts.</p>
+ <div id="status" class="status" style="justify-items:center">${statusHTML()}</div></div>`;
+}
+
+function render(){
+ const v=V;
+ if(v.phase==="lobby")vLobby();
+ else if(v.phase==="results")vResults();
+ else if(!v.inRound)vLate();
+ else if(v.phase==="draw")vDraw();
+ else vGuess();
+}
+
+/* ---------- buttons ---------- */
+app.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t||!V)return;
+ if(t.dataset.level)act("settings",{level:t.dataset.level});
+ else if(t.id==="start")act("start");
+ else if(t.id==="skip")act("skip");
+ else if(t.id==="copy"){try{await navigator.clipboard.writeText(document.getElementById("link").value);t.textContent="Copied"}catch(_){document.getElementById("link").select();toast("Select the link and copy it.")}}
+ else if(t.id==="leave"){await act("leave");setSess(null);history.replaceState(null,"",location.pathname);home()}
+ else if(t.id==="reroll"){await act("draw",{traced:local.traced,reroll:true})}
+ else if(t.id==="done"){clearTimeout(saveT);await act("draw",{traced:local.traced,done:true})}
+ else if(t.id==="edit")act("draw",{done:false});
+ else if(t.id==="lock"){const need=V.boards.length-1,have=Object.keys(local.guesses).length,w=document.getElementById("warn");
+  if(have<need&&!w.dataset.once){w.dataset.once=1;w.textContent=`${need-have} board${need-have>1?"s":""} still blank. Tap again to lock in anyway.`;return}
+  act("guess",{guesses:local.guesses,done:true})}
+ else if(t.id==="unlock")act("guess",{done:false});
+});
+app.addEventListener("change",e=>{if(e.target.id==="decoys"&&V)act("settings",{decoys:+e.target.value})});
+
+/* ---------- boot ---------- */
+const urlCode=(qs.get("g")||"").toUpperCase();
+if(sess&&(!urlCode||urlCode===sess.code)){history.replaceState(null,"","?g="+sess.code);startPolling()}
+else home();
+}
+</script>
+</body>
+</html>

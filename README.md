@@ -1,26 +1,38 @@
 # Line Drawing Lukas Game
 
-A pass-and-play party game. Each player gets a secret word card (like "cow") and a board of random lines, and draws the word by tracing **only lines already on the board**. Then all the boards are shuffled together with decoy word cards, and everyone matches each drawing to its word.
-
-- **Easy:** a web of connected lines. **Hard:** random scribbles.
-- Score 1 point per drawing you match correctly, and 1 point per player who matches yours.
-
 **Play it live: https://line-drawing-pictionary.netlify.app**
 
-The whole game is one file, `index.html`, with no build step. Open it in a browser to play.
+An online party drawing game. Everyone plays at the same time on their own phone:
 
-## Deploying to Netlify (when you're ready)
+1. One person creates a game and sends the 4-letter code (or invite link) to everyone else.
+2. Each player gets a secret word (like "cow") and their own random board of lines.
+3. Everyone draws at once by tracing **only lines already on the board**.
+4. When all the drawings are in, everyone sees every board, mixed with decoy words, and guesses which word goes with which drawing.
+5. You score 1 point per drawing you guess right, and 1 point per player who guesses yours. Scores carry over between rounds.
 
-The repo is already set up for Netlify (`netlify.toml`: no build, publish the repo root). It's live at https://line-drawing-pictionary.netlify.app. To publish changes, run `netlify deploy --prod` from this folder (or connect the repo in Netlify for auto-deploys):
+The host picks easy boards (a web of lines) or hard ones (random scribbles), sets the number of decoys, and can move the game on without waiting for slow players. People who join mid-round play from the next round.
 
-**Option A: connect the repo (auto-deploys on every push)**
-1. Go to app.netlify.com → **Add new site** → **Import an existing project** → GitHub.
-2. Pick `rajtiller/Line-Drawing-Lukas-Game`. Leave the settings as they are (they're read from `netlify.toml`) and click **Deploy**.
+## How it's built
 
-**Option B: one command from your computer (needs Node.js)**
+- `public/index.html`: the whole front end, plain HTML/JS, no build step.
+- `netlify/functions/api.mjs`: one Netlify Function serving `/api/<action>`.
+- `netlify/functions/lib/game.mjs`: the game rules. Games are stored in Netlify Blobs; each player only ever writes their own record, so people acting at the same time can't overwrite each other. Secret words are never sent to other players until the results.
+
+## Run it locally
+
 ```sh
-git clone https://github.com/rajtiller/Line-Drawing-Lukas-Game.git
-cd Line-Drawing-Lukas-Game
-npx netlify-cli login          # first time only
-npx netlify-cli deploy --prod  # asks to create or link a site the first time
+npm install
+npm run dev     # http://localhost:8888 (in-memory games, reset when you stop it)
 ```
+
+Open it in a few browser windows (or private windows) to play against yourself.
+
+## Deploy to Netlify
+
+```sh
+git pull
+npm install
+netlify deploy --prod
+```
+
+Netlify Blobs needs no setup; it's turned on automatically for Netlify sites. Or connect the repo in the Netlify dashboard so every push deploys automatically.

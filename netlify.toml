@@ -1,7 +1,11 @@
-# Netlify config: plain static site, no build step.
+# Netlify config: static page in public/ plus one serverless function for online games.
 [build]
-  publish = "."
+  publish = "public"
   command = ""
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 [[headers]]
   for = "/*"
