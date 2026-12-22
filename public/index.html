@@ -383,7 +383,9 @@ const toolsHTML=(rerollLabel,rerollDisabled,doneLabel)=>`<div class="tools"><but
   <p class="erasehint"><i aria-hidden="true"></i>To erase, start your drag on a dark line.</p></div>`;
 function vDraw(){
  const v=V,d=v.draw,segs=makeBoard(d.seed,v.level);
- if(local.round!==v.round||local.seed!==d.seed){local.round=v.round;local.seed=d.seed;local.traced=d.traced.slice();undoStack=[]}
+ if(local.round!==v.round||local.seed!==d.seed){local.round=v.round;local.seed=d.seed;local.traced=d.traced.slice();undoStack=[];
+  const dr=store.get("ldl-draft",null);
+  if(dr&&dr.code===v.code&&dr.round===v.round&&dr.seed===d.seed&&!d.done&&dr.traced.join()!==local.traced.join()){local.traced=dr.traced.slice();setTimeout(saveDrawing,0)}}
  if(d.done){
   app.innerHTML=`<div class="play"><div class="bwrap">${boardSVG(segs,local.traced,false,`Your finished drawing of ${d.word}`)}</div>
   <aside class="side"><div class="card"><small>Your word</small><b>${esc(d.word)}</b><span class="timer" data-timer role="timer"></span></div>
@@ -401,7 +403,8 @@ function vDraw(){
  bindBoard(segs,d.word);
 }
 
-let saveT=null;const saveDrawing=()=>{if(practice)return;clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;api("draw",{traced:local.traced}).catch(e=>toast(e.message))},400)};
+const draftKey=()=>V&&{code:V.code,round:V.round,seed:local.seed};
+let saveT=null;const saveDrawing=()=>{if(practice)return;const k=draftKey();if(k)store.set("ldl-draft",{...k,traced:local.traced});clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;api("draw",{traced:local.traced}).catch(e=>toast(e.message))},400)};
 // If the page is closed, reloaded or backgrounded with a save still waiting, send it right away.
 const flushSave=()=>{if(saveT==null||!sess||practice)return;clearTimeout(saveT);saveT=null;
  fetch("/api/draw",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...sess,traced:local.traced}),keepalive:true}).catch(()=>{})};
