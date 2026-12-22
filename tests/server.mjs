@@ -7,7 +7,7 @@ import { handle } from "../netlify/functions/lib/game.mjs";
 const data = new Map();
 const store = {
   async get(k) { return data.has(k) ? structuredClone(data.get(k)) : null; },
-  async setJSON(k, v) { data.set(k, structuredClone(v)); },
+  async setJSON(k, v, o = {}) { if (o.onlyIfNew && data.has(k)) return { modified: false }; data.set(k, structuredClone(v)); return { modified: true }; },
   async delete(k) { data.delete(k); },
   async list({ prefix = "" } = {}) { return { blobs: [...data.keys()].filter(k => k.startsWith(prefix)).map(key => ({ key })) }; },
 };

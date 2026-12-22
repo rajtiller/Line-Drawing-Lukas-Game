@@ -22,6 +22,10 @@ class HttpError extends Error { constructor(status, msg) { super(msg); this.stat
 const fail = (s, m) => { throw new HttpError(s, m); };
 
 const metaKey = c => `g/${c}/meta`;
+const tKey = (c, round) => `g/${c}/t/${round}`; // when guessing started in a round (first writer wins)
+const GRACE = 1500; // ms after a timer ends during which last saves still count
+const DRAW_SECS = [0, 45, 60, 90, 120, 180, 240];
+const GUESS_SECS = [0, 30, 45, 60, 90, 120];
 const pKey = (c, id) => `g/${c}/p/${id}`;
 
 async function loadPlayers(store, code) {
@@ -34,25 +38,40 @@ async function loadGame(store, code) {
   code = String(code ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const meta = code && await store.get(metaKey(code), { type: "json" });
   if (!meta) fail(404, "No game with that code. Check the code and try again.");
-  return { code, meta, players: await loadPlayers(store, code) };
+  const [players, t] = await Promise.all([loadPlayers(store, code), meta.round ? store.get(tKey(code, meta.round), { type: "json" }) : null]);
+  const g = { code, meta, players, guessStart: t?.at ?? null, now: Date.now() };
+  // Record when guessing began, so everyone's guess timer counts from the same moment.
+  if (phaseOf(g) !== "draw" && meta.round && g.guessStart == null) {
+    const at = meta.drawSecs && !meta.forced && !activeRoster(g).every(p => cur(meta, p)?.drawn) ? meta.roundStart + meta.drawSecs * 1000 : g.now;
+    await store.setJSON(tKey(code, meta.round), { at }, { onlyIfNew: true });
+    g.guessStart = (await store.get(tKey(code, meta.round), { type: "json" }))?.at ?? at;
+  }
+  return g;
 }
 
 function auth(players, pid, token) {
   const me = players.find(p => p.id === pid);
-  if (!me || me.token !== token) fail(403, "You're not in this game. Join it again with the code.");
+  if (!me || me.token !== token || me.left) fail(403, "You're not in this game. Join it again with the code.");
   return me;
 }
 
 // Per-round fields of a player doc only count when they belong to the current round.
 const cur = (meta, p) => p && p.round === meta.round ? p : null;
+const active = players => players.filter(p => !p.left);
 const roster = (meta, players) => meta.roster.map(id => players.find(p => p.id === id)).filter(Boolean);
+const activeRoster = g => roster(g.meta, g.players).filter(p => !p.left);
+const drawEnds = meta => meta.drawSecs ? meta.roundStart + meta.drawSecs * 1000 : null;
+const guessEnds = g => g.meta.guessSecs && g.guessStart != null ? g.guessStart + g.meta.guessSecs * 1000 : null;
 
-function phaseOf(meta, players) {
+function phaseOf(g) {
+  const { meta, now } = g;
   if (meta.round === 0) return "lobby";
-  const r = roster(meta, players);
-  if (meta.forced >= 2 || r.every(p => cur(meta, p)?.guessed)) return "results";
-  if (meta.forced >= 1 || r.every(p => cur(meta, p)?.drawn)) return "guess";
-  return "draw";
+  const r = activeRoster(g);
+  const drawOver = meta.forced >= 1 || r.every(p => cur(meta, p)?.drawn) || (drawEnds(meta) && now > drawEnds(meta) + GRACE);
+  if (!drawOver) return "draw";
+  const ge = guessEnds(g);
+  if (meta.forced >= 2 || r.every(p => cur(meta, p)?.guessed) || (ge && now > ge + GRACE)) return "results";
+  return "guess";
 }
 
 const seedOf = (meta, p) => cur(meta, p)?.seed ?? meta.seeds[p.id];
@@ -68,13 +87,15 @@ function roundScores(meta, players) {
   return s;
 }
 
-function newRound(meta, players) {
-  if (meta.round > 0 && phaseOf(meta, players) === "results") meta.history.push(roundScores(meta, players));
-  const ids = players.map(p => p.id);
+function newRound(g) {
+  const { meta, players } = g;
+  if (meta.round > 0 && phaseOf(g) === "results") meta.history.push(roundScores(meta, players));
+  const ids = active(players).map(p => p.id);
   if (ids.length < 2) fail(400, "You need at least 2 players.");
   const words = shuffle(WORDS);
   meta.round++;
   meta.forced = 0;
+  meta.roundStart = Date.now();
   meta.roster = ids;
   meta.words = Object.fromEntries(ids.map((id, i) => [id, words[i]]));
   meta.seeds = Object.fromEntries(ids.map(id => [id, rnd(1e9)]));
@@ -83,20 +104,23 @@ function newRound(meta, players) {
   meta.allWords = shuffle([...Object.values(meta.words), ...meta.decoyWords]);
 }
 
-function view(meta, players, me) {
-  const phase = phaseOf(meta, players);
+function view(g, me) {
+  const { meta, players } = g;
+  const phase = phaseOf(g);
   const inRound = meta.roster.includes(me.id);
-  const r = roster(meta, players);
+  const r = activeRoster(g);
   const v = {
     code: meta.code, phase, round: meta.round, level: meta.level, decoys: meta.decoys,
+    drawSecs: meta.drawSecs, guessSecs: meta.guessSecs, now: g.now,
+    endsAt: phase === "draw" ? drawEnds(meta) : phase === "guess" ? guessEnds(g) : null,
     isHost: meta.hostId === me.id, me: { id: me.id, name: me.name }, inRound,
-    players: (phase === "lobby" ? players : r).map(p => ({ id: p.id, name: p.name, host: p.id === meta.hostId, drawn: !!cur(meta, p)?.drawn, guessed: !!cur(meta, p)?.guessed })),
-    waiting: phase === "lobby" ? [] : players.filter(p => !meta.roster.includes(p.id)).map(p => p.name),
+    players: (phase === "lobby" ? active(players) : r).map(p => ({ id: p.id, name: p.name, host: p.id === meta.hostId, drawn: !!cur(meta, p)?.drawn, guessed: !!cur(meta, p)?.guessed })),
+    waiting: phase === "lobby" ? [] : active(players).filter(p => !meta.roster.includes(p.id)).map(p => p.name),
   };
   const totals = Object.fromEntries(players.map(p => [p.id, 0]));
   for (const h of meta.history) for (const [id, n] of Object.entries(h)) if (id in totals) totals[id] += n;
   if (phase === "results") for (const [id, n] of Object.entries(roundScores(meta, players))) if (id in totals) totals[id] += n;
-  v.scores = players.filter(p => meta.round > 0 && (meta.roster.includes(p.id) || totals[p.id])).map(p => ({ name: p.name, total: totals[p.id] }));
+  v.scores = active(players).filter(p => meta.round > 0).map(p => ({ name: p.name, total: totals[p.id] }));
 
   if (!inRound) return v;
   if (phase === "draw") {
@@ -104,7 +128,7 @@ function view(meta, players, me) {
     v.draw = { word: meta.words[me.id], seed: seedOf(meta, me), traced: tracedOf(meta, me), rerollsLeft: meta.rerolls - (c?.rerollsUsed ?? 0), done: !!c?.drawn };
   }
   if (phase === "guess" || phase === "results") {
-    v.boards = meta.order.map(id => { const p = players.find(x => x.id === id); return { mine: id === me.id, seed: seedOf(meta, p), traced: tracedOf(meta, p) }; });
+    v.boards = meta.order.map(id => { const p = players.find(x => x.id === id) ?? { id }; return { mine: id === me.id, seed: seedOf(meta, p), traced: tracedOf(meta, p) }; });
     v.myWord = meta.words[me.id];
     v.words = meta.allWords.filter(w => w !== meta.words[me.id]);
     v.guesses = cur(meta, me)?.guesses ?? {};
@@ -114,7 +138,7 @@ function view(meta, players, me) {
     const s = roundScores(meta, players);
     v.boards.forEach((b, i) => {
       const owner = meta.order[i];
-      b.owner = players.find(p => p.id === owner)?.name;
+      b.owner = players.find(p => p.id === owner)?.name ?? "someone who left";
       b.word = meta.words[owner];
       b.guesses = r.filter(g => g.id !== owner).map(g => ({ name: g.name, guess: cur(meta, g)?.guesses?.[i] ?? null }));
     });
@@ -151,31 +175,32 @@ async function run(store, action, b) {
     code || fail(503, "Couldn't make a game code. Try again.");
     const host = await addPlayer(store, code, name);
     const meta = { code, created: Date.now(), hostId: host.id, level: b.level === "hard" ? "hard" : "easy",
-      decoys: int(b.decoys, 0, 8, 3), rerolls: int(b.rerolls, 0, 5, 2), round: 0, forced: 0, roster: [], history: [],
+      decoys: int(b.decoys, 0, 8, 3), rerolls: int(b.rerolls, 0, 5, 2), drawSecs: 90, guessSecs: 60, round: 0, forced: 0, roster: [], history: [],
       words: {}, seeds: {}, decoyWords: [], order: [], allWords: [] };
     await store.setJSON(metaKey(code), meta);
     return { code, pid: host.id, token: host.token };
   }
 
-  const { code, meta, players } = await loadGame(store, b.code);
+  const g = await loadGame(store, b.code);
+  const { code, meta, players } = g;
 
   if (action === "join") {
     const name = cleanName(b.name) || fail(400, "Enter your name.");
-    if (players.length >= MAX_PLAYERS) fail(400, `This game is full (${MAX_PLAYERS} players).`);
-    if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) fail(400, "Someone in this game already has that name. Pick another.");
+    if (active(players).length >= MAX_PLAYERS) fail(400, `This game is full (${MAX_PLAYERS} players).`);
+    if (active(players).some(p => p.name.toLowerCase() === name.toLowerCase())) fail(400, "Someone in this game already has that name. Pick another.");
     const p = await addPlayer(store, code, name);
     return { code, pid: p.id, token: p.token };
   }
 
   const me = auth(players, b.pid, b.token);
-  const phase = phaseOf(meta, players);
+  const phase = phaseOf(g);
   const host = meta.hostId === me.id;
   const save = p => store.setJSON(pKey(code, p.id), p);
   // Start this player's per-round record if it is from an older round.
   const mine = () => { if (me.round !== meta.round) Object.assign(me, { round: meta.round, seed: undefined, traced: [], drawn: false, guesses: {}, guessed: false, rerollsUsed: 0 }); return me; };
 
   switch (action) {
-    case "state": return view(meta, players, me);
+    case "state": return view(g, me);
 
     case "settings": {
       host || fail(403, "Only the host can change settings.");
@@ -183,16 +208,18 @@ async function run(store, action, b) {
       if (b.level) meta.level = b.level === "hard" ? "hard" : "easy";
       if (b.decoys != null) meta.decoys = int(b.decoys, 0, 8, meta.decoys);
       if (b.rerolls != null) meta.rerolls = int(b.rerolls, 0, 5, meta.rerolls);
+      if (DRAW_SECS.includes(b.drawSecs)) meta.drawSecs = b.drawSecs;
+      if (GUESS_SECS.includes(b.guessSecs)) meta.guessSecs = b.guessSecs;
       await store.setJSON(metaKey(code), meta);
-      return view(meta, players, me);
+      return view(g, me);
     }
 
     case "start": {
       host || fail(403, "Only the host can start a round.");
       phase === "lobby" || phase === "results" || fail(409, "A round is already going.");
-      newRound(meta, players);
+      newRound(g);
       await store.setJSON(metaKey(code), meta);
-      return view(meta, players, me);
+      return view(g, me);
     }
 
     case "skip": {
@@ -201,7 +228,7 @@ async function run(store, action, b) {
       else if (phase === "guess") meta.forced = 2;
       else fail(409, "Nothing to skip right now.");
       await store.setJSON(metaKey(code), meta);
-      return view(meta, players, me);
+      return view(g, me);
     }
 
     case "draw": {
@@ -215,7 +242,7 @@ async function run(store, action, b) {
       }
       if (typeof b.done === "boolean") p.drawn = b.done;
       await save(p);
-      return view(meta, players, me);
+      return view(g, me);
     }
 
     case "guess": {
@@ -233,13 +260,17 @@ async function run(store, action, b) {
       }
       if (typeof b.done === "boolean") p.guessed = b.done;
       await save(p);
-      return view(meta, players, me);
+      return view(g, me);
     }
 
     case "leave": {
-      phase === "lobby" || fail(409, "You can only leave from the lobby.");
-      host && fail(400, "The host can't leave the lobby.");
-      await store.delete(pKey(code, me.id));
+      // Mark the player as gone rather than deleting them, so their drawing and guesses stay in this round.
+      me.left = true;
+      await save(me);
+      if (host) {
+        const next = active(players).find(p => p.id !== me.id);
+        if (next) { meta.hostId = next.id; await store.setJSON(metaKey(code), meta); }
+      }
       return { left: true };
     }
   }
