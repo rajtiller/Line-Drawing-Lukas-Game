@@ -1,0 +1,5 @@
+extra_instructions: |
+  This is a game. Besides general bugs, flag mistakes that would break play:
+  game rules applied wrongly, states the player cannot get out of, scores or
+  counters that can go wrong (negative, never reset, double-counted), input
+  that is never handled or handled twice, and timing or frame-rate bugs.

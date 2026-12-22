@@ -1,0 +1,20 @@
+# Copy to .github/workflows/ai-review.yml in the repository you want reviewed.
+# Add a repository or organization secret named ANTHROPIC_API_KEY.
+name: AI Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    uses: rajtiller/ai-code-reviewer/.github/workflows/review.yml@v1
+    # with:
+    #   confidence-threshold: "75"
+    #   ignore-paths: "docs/**, **/*.md"
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
