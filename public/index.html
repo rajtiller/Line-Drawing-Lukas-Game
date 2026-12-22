@@ -32,7 +32,7 @@ button,select,a{touch-action:manipulation;-webkit-tap-highlight-color:transparen
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tools #reroll,.tools #done{grid-column:1/-1}
 .headrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
-main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 104px}
 h2{font:400 38px/1.05 "Gochi Hand",cursive;margin:0 0 10px}
 h3{margin:0 0 6px;font-size:18px}
 button,select,input{font:inherit;font-size:16px}
@@ -40,6 +40,10 @@ button{min-height:44px;padding:8px 18px;border-radius:12px;border:2px solid #121
 button.go{background:var(--acc)}
 button.link{border:0;background:none;color:var(--ink);text-decoration:underline;padding:8px 4px;font-weight:700}
 button:disabled{opacity:.4;cursor:default}
+button{transition:transform .08s ease,background-color .15s,opacity .15s}
+button:active:not(:disabled){transform:scale(.96)}
+button[aria-busy=true]{opacity:.75;cursor:progress}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){transform:none}}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select{min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--paper);color:#121a3a;width:100%}
 input.codein{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
@@ -55,6 +59,27 @@ label{font-weight:700}
 .play{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}
 .board{-webkit-touch-callout:none;background:var(--paper);border-radius:16px;box-shadow:0 2px 0 #121a3a22,0 10px 30px #1d3fd622;aspect-ratio:1;width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 .board path{stroke:var(--line);stroke-width:5}.board path.t{stroke:var(--trace);stroke-width:15}
+.board path.near{stroke:#f0a500;stroke-width:11}.board path.t.near{stroke:#c62f3a;stroke-width:15}
+.board .cur{fill:#1d3fd61a;stroke:#1d3fd6;stroke-width:3;pointer-events:none}
+.board.erasing .cur{fill:#c62f3a1a;stroke:#c62f3a}
+.board.locked{pointer-events:none;opacity:.85}
+.bwrap{position:relative}
+.timeup{position:absolute;inset:0;display:grid;place-content:center;gap:4px;background:#ffffffd9;border-radius:16px;color:#121a3a;text-align:center;font:400 44px/1.05 "Gochi Hand",cursive}
+.timeup small{font:700 16px/1.4 Nunito,system-ui,sans-serif}
+.erasehint{grid-column:1/-1;margin:0;display:flex;gap:8px;align-items:center;background:var(--paper);color:#121a3a;border:2px dashed #c62f3a;border-radius:12px;padding:6px 10px;font-size:14px;font-weight:700}
+.erasehint i{flex:none;width:22px;height:6px;border-radius:3px;background:#c62f3a}
+.tip{background:var(--paper);color:#121a3a;border-left:6px solid var(--acc);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 4px 16px #1d3fd61f;margin:0 0 14px}
+.tip p{margin:0;flex:1;font-size:15px}.tip button{min-height:36px;padding:4px 12px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:var(--paper);color:#121a3a;border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
+.ferr{color:var(--bad);font-size:14px;font-weight:700;margin:0}
+.ferr:empty{display:none}
+input[aria-invalid=true]{border-color:var(--bad)}
+.people li .kick{min-height:28px;padding:0 8px;margin-left:6px;font-size:13px;border-width:1px;vertical-align:middle}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;font-size:15px;margin:12px 0 0;cursor:pointer}
+.check input{width:22px;height:22px;min-height:0;flex:none}
+.lead{font-size:17px;margin:0 0 16px;max-width:60ch}
+.homeart{max-width:420px}
 .card{background:var(--acc);color:#121a3a;border-radius:16px;padding:16px;border:2px solid #121a3a;transform:rotate(-1.5deg)}
 .card small{display:block;font-weight:800;font-size:13px}
 .card b{display:block;font:400 46px/1.05 "Gochi Hand",cursive;overflow-wrap:anywhere}
@@ -70,7 +95,8 @@ label{font-weight:700}
 .ok{color:var(--good);font-weight:800}.no{color:var(--bad);font-weight:800}
 .scores{display:grid;gap:8px;margin:12px 0}
 .bar{display:grid;grid-template-columns:110px minmax(0,1fr) 36px;gap:10px;align-items:center}
-.bar span:nth-child(2){height:18px;border-radius:9px;background:var(--band)}
+.track{height:18px;border-radius:9px;background:var(--paper);border:1px solid var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--band);border-radius:9px;min-width:0}
 .words{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
 .words span{background:var(--paper);color:#121a3a;border:2px dashed var(--line);border-radius:10px;padding:2px 10px;font-weight:700}
 .words span.decoy{text-decoration:line-through;opacity:.6}
@@ -80,19 +106,21 @@ label{font-weight:700}
 .people li.done::before{content:"✓ ";color:#11865a}
 .people li small{font-weight:400;color:#4a5580}
 .status{display:grid;gap:10px;margin-top:6px}
-#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#121a3a;color:#fff;padding:10px 16px;border-radius:12px;max-width:calc(100% - 32px);box-shadow:0 6px 20px #0005;display:none;z-index:5}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#121a3a;color:#fff;padding:10px 16px;border-radius:12px;max-width:calc(100% - 32px);box-shadow:0 6px 20px #0005;display:none;z-index:5}
 #toast.show{display:block}
 .copyrow{display:flex;gap:8px;width:100%;max-width:520px}
 .copyrow input{flex:1}
 hr{border:0;border-top:2px dashed var(--line);margin:18px 0}
-@media(max-width:760px){.two,.play{grid-template-columns:minmax(0,1fr)}.play{gap:12px}.play .side{display:contents}.play .side>*{order:2}.play .side>.card{order:-1}.play .side>.tools{order:1}
- .card{transform:none;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.card small{width:100%}.card b{font-size:34px;flex:1}
- .play .tools{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:10px 0 max(10px,env(safe-area-inset-bottom));grid-template-columns:repeat(4,minmax(0,1fr))}
- .tools #reroll,.tools #done{grid-column:auto}.tools button{padding:8px 6px;font-size:15px}
+@media(max-width:760px){.two,.play{grid-template-columns:minmax(0,1fr)}.play{gap:12px}.play .side{display:contents}.play .side>*{order:2}.play .side>.tip{order:-3}.play .side>.card{order:-2}.play .side>.tools{order:-1}
+ .card{transform:none;padding:6px 12px;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}.card small{flex:none}.card b{font-size:30px;flex:1}
+ .erasehint{font-size:13px;padding:3px 8px}.tip{padding:8px 10px;margin:0}.tip p{font-size:14px}
+ .play .tools{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .homeart{display:none}.how ol{margin-top:0}
+ .tools #reroll,.tools #done{grid-column:auto}.tools button{padding:8px 6px;font-size:15px;min-height:48px}
  .big{font-size:52px}main{padding:14px 12px 40px}h2{font-size:32px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile .tag{font-size:22px}.tile select{font-size:16px;padding:6px}
  .res{font-size:14px}.bar{grid-template-columns:80px minmax(0,1fr) 28px}}
-@media(max-width:600px){header p{display:none}header{padding-bottom:10px}header div{flex-wrap:nowrap;align-items:center;gap:8px}header h1{font-size:28px;flex:1;white-space:nowrap}header .code::before{content:none}header .code{font-size:13px;padding:2px 8px;white-space:nowrap}header .hdrbtn{font-size:13px;padding:2px 10px;min-height:36px;white-space:nowrap}}
+@media(max-width:600px){#toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}header p{display:none}header{padding-bottom:10px}header div{flex-wrap:nowrap;align-items:center;gap:8px}header h1{font-size:28px;flex:1;white-space:nowrap}header .code::before{content:none}header .code{font-size:13px;padding:2px 8px;white-space:nowrap}header .hdrbtn{font-size:13px;padding:2px 10px;min-height:36px;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.card{transform:none}}
 </style>
 </head>
@@ -128,13 +156,19 @@ function makeBoard(seed,level){
    if(x<n-1&&y<n-1&&r()<.45)r()<.5?edge(id(x,y),id(x+1,y+1)):edge(id(x+1,y),id(x,y+1));
   }
  }else{
-  const strokes=11+Math.floor(r()*4);
-  for(let s=0;s<strokes;s++){
-   let p=[r()*S,r()*S],a=r()*Math.PI*2;const pts=[p.map(clamp)];
-   const len=5+Math.floor(r()*6);
-   for(let i=0;i<len;i++){a+=(r()-.5)*2.4;const d=90+r()*140;p=[clamp(p[0]+Math.cos(a)*d),clamp(p[1]+Math.sin(a)*d)];pts.push(p)}
-   const line=smooth(pts,12);
-   for(let i=0;i<line.length-1;i+=7)segs.push(line.slice(i,Math.min(i+8,line.length)));
+  // Hard: a sparser, wobblier web with some longer arcs that skip a node.
+  // Fewer choices than easy, but the lines still join up so you can make shapes.
+  const n=7,step=(S-130)/(n-1),P=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)P.push([65+x*step+(r()-.5)*step*.55,65+y*step+(r()-.5)*step*.55]);
+  const id=(x,y)=>P[y*n+x];
+  const edge=(a,b,k=.6)=>{const bend=(r()-.5)*step*k,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+   segs.push(smooth([a,[mx-dy/L*bend,my+dx/L*bend],b],10))};
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   if(x<n-1&&r()<.6)edge(id(x,y),id(x+1,y));
+   if(y<n-1&&r()<.6)edge(id(x,y),id(x,y+1));
+   if(x<n-1&&y<n-1&&r()<.22)r()<.5?edge(id(x,y),id(x+1,y+1)):edge(id(x+1,y),id(x,y+1));
+   if(x<n-2&&r()<.08)edge(id(x,y),id(x+2,y),1.2);
+   if(y<n-2&&r()<.08)edge(id(x,y),id(x,y+2),1.2);
   }
  }
  boardCache.set(key,segs);return segs;
@@ -142,123 +176,189 @@ function makeBoard(seed,level){
 const pathD=pl=>"M"+pl.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L");
 function distSeg(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
 function nearest(segs,p,max){let best=-1,bd=max;segs.forEach((pl,i)=>{for(let k=0;k<pl.length-1;k++){const d=distSeg(p,pl[k],pl[k+1]);if(d<bd){bd=d;best=i}}});return best}
-function boardSVG(segs,traced,interactive){
+function boardSVG(segs,traced,interactive,label){
  const set=new Set(traced);
  let g="";for(let i=1;i<10;i++){const v=i*100;g+=`<line x1="${v}" y1="0" x2="${v}" y2="${S}"/><line x1="0" y1="${v}" x2="${S}" y2="${v}"/>`}
  const order=[...segs.keys()].sort((x,y)=>set.has(x)-set.has(y));
- return `<svg class="board" viewBox="0 0 ${S} ${S}" ${interactive?'id="board" role="img" aria-label="Your board. Tap or drag along a line to trace it."':'role="img" aria-label="A traced board"'}>
+ return `<svg class="board" viewBox="0 0 ${S} ${S}" ${interactive?'id="board" role="application"':'role="img"'} aria-label="${esc(label||(interactive?"Your drawing board. Tap or drag along a line to trace it.":"A traced drawing"))}">
  <g stroke="var(--grid)" stroke-width="2">${g}</g>
  <g fill="none" stroke-linecap="round" stroke-linejoin="round">${order.map(i=>`<path data-i="${i}" ${set.has(i)?'class="t"':""} d="${pathD(segs[i])}"/>`).join("")}</g></svg>`;
 }
 
 /* ---------- server ---------- */
-const app=document.getElementById("app"),toastEl=document.getElementById("toast");
+const WORDS=("cow,horse,pig,cat,dog,fish,snake,bird,duck,rabbit,mouse,elephant,giraffe,lion,turtle,snail,spider,octopus,whale,frog,owl,penguin,butterfly,crab,"+
+ "apple,banana,pizza,burger,carrot,ice cream,cake,donut,cherry,pear,egg,cheese,hot dog,pineapple,watermelon,cookie,lollipop,taco,"+
+ "house,car,boat,plane,rocket,bike,train,tree,flower,sun,moon,star,cloud,umbrella,cup,chair,lamp,key,hat,shoe,glasses,clock,guitar,"+
+ "crown,sword,castle,tent,mountain,bridge,ladder,kite,balloon,book,scissors,phone,robot,ghost,heart,anchor,candle,bell,shovel,tooth").split(",");
+const app=document.getElementById("app"),toastEl=document.getElementById("toast"),hcode=document.getElementById("hcode"),leaveBtn=document.getElementById("leave");
 let toastT;function toast(m){toastEl.textContent=m;toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove("show"),4000)}
-let sess=null;try{sess=JSON.parse(localStorage.getItem("ldl-session")||"null")}catch(e){}
-const setSess=s=>{sess=s;try{s?localStorage.setItem("ldl-session",JSON.stringify(s)):localStorage.removeItem("ldl-session")}catch(e){}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k)??"null")??d}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let sess=store.get("ldl-session",null);
+const setSess=s=>{sess=s;store.set("ldl-session",s)};
 async function api(action,body={}){
- const res=await fetch("/api/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...sess,...body})});
+ let res;
+ try{res=await fetch("/api/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...sess,...body})})}
+ catch(e){const err=new Error("Can't reach the game server. Check your connection.");err.status=0;throw err}
  let data={};try{data=await res.json()}catch(e){}
  if(!res.ok){const err=new Error(data.error||`Server error (${res.status})`);err.status=res.status;throw err}
  return data;
 }
 
 /* ---------- state ---------- */
-let offset=0,flushed=false,lastLate=0;
+let offset=0,flushed=false,lastLate=0,gen=0,practice=null;
 let V=null,sig="",local={round:0,seed:null,traced:[],guesses:{}},undoStack=[],pollT=null,busy=false;
 const L=i=>String.fromCharCode(65+i);
 const qs=new URLSearchParams(location.search);
+const pts=n=>`${n} point${n==1?"":"s"}`;
+const andList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+const tips=store.get("ldl-tips",{});
+const tipHTML=(k,text)=>tips[k]?"":`<div class="tip" id="tip-${k}"><p>${text}</p><button data-tip="${k}">Got it</button></div>`;
 
 function signature(v){
- return [v.phase,v.round,v.inRound,v.isHost,v.level,v.decoys,v.draw?.seed,v.draw?.done,v.guessed,
+ return [v.phase,v.round,v.inRound,v.isHost,v.level,v.decoys,v.drawSecs,v.guessSecs,v.draw?.seed,v.draw?.done,v.draw?.rerollsLeft,v.guessed,
   v.phase==="lobby"?v.players.map(p=>p.name).join("|"):""].join("~");
 }
 async function poll(){
- if(!sess||busy)return;
- try{const v=await api("state");apply(v)}
- catch(e){if(e.status===403||e.status===404){setSess(null);V=null;toast(e.message);home()}else toast("Connection problem. Retrying…")}
+ if(!sess||busy)return;const g=gen;
+ try{const v=await api("state");if(g===gen&&sess)apply(v)}
+ catch(e){if(g!==gen)return;if(e.status===403||e.status===404){exitGame(e.message)}else toast("Connection problem. Retrying…")}
 }
 function apply(v){
- offset=v.now-Date.now();if(V&&(V.phase!==v.phase||V.round!==v.round))flushed=false;
- V=v;document.getElementById("hcode").hidden=false;document.getElementById("leave").hidden=false;document.getElementById("hcode").textContent=v.code;
+ offset=v.now-Date.now();
+ if(V&&V.phase==="draw"&&v.phase==="guess"&&v.inRound)toast(V.draw?.done?"Everyone's done. Time to guess!":local.timeUp===v.round?"Time's up! Your drawing was saved.":"Time to guess! Your drawing was saved.");
+ if(V&&(V.phase!==v.phase||V.round!==v.round))flushed=false;
+ V=v;hcode.hidden=false;leaveBtn.hidden=false;hcode.textContent=v.code;
  const s=signature(v);if(s!==sig){sig=s;render()}else live();
 }
 const fmt=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+
+/* optional beep + buzz near the end of a timer (off by default) */
+let actx=null,lastBeep=-1;
+const buzzOn=()=>!!store.get("ldl-buzz",false);
+function beep(long){
+ try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=long?520:880;g.gain.value=.08;o.connect(g);g.connect(actx.destination);
+  const t=actx.currentTime;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+(long?.5:.12));o.start(t);o.stop(t+(long?.5:.12))}catch(e){}
+ try{navigator.vibrate?.(long?200:60)}catch(e){}
+}
+const buzzHTML=()=>`<label class="check"><input type="checkbox" id="buzz" ${buzzOn()?"checked":""}> Beep and buzz in the last 5 seconds</label>`;
+
 setInterval(()=>{
  const els=document.querySelectorAll("[data-timer]");
  if(!V||!V.endsAt||!(V.phase==="draw"||V.phase==="guess")){els.forEach(e=>e.textContent="");return}
  const left=V.endsAt-(Date.now()+offset);
  els.forEach(e=>{e.textContent=left>0?fmt(left)+" left":"Time's up";e.classList.toggle("low",left<=10000)});
- if(V.phase==="draw"&&left<1200&&!flushed&&!V.draw?.done){flushed=true;clearTimeout(saveT);api("draw",{traced:local.traced}).catch(()=>{})}
+ const sec=Math.ceil(left/1000);
+ if(buzzOn()&&sec!==lastBeep&&sec>=0&&sec<=5&&((V.phase==="draw"&&!V.draw?.done)||(V.phase==="guess"&&!V.guessed))){lastBeep=sec;beep(sec===0)}
+ if(V.phase==="draw"&&V.inRound&&!V.draw?.done){
+  if(left<1200&&!flushed){flushed=true;clearTimeout(saveT);api("draw",{traced:local.traced}).catch(()=>{})}
+  if(left<=0&&local.timeUp!==V.round){local.timeUp=V.round;const w=document.getElementById("bwrap");
+   if(w){document.getElementById("board")?.classList.add("locked");w.insertAdjacentHTML("beforeend",`<div class="timeup" role="status">Time's up!<small>Your drawing is saved. Guessing starts in a moment.</small></div>`)}}
+ }
  if(left<-1600&&Date.now()-lastLate>1500){lastLate=Date.now();poll()}
 },250);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 function startPolling(){clearInterval(pollT);pollT=setInterval(poll,2000);poll()}
-async function act(action,body){busy=true;try{const v=await api(action,body);if(v&&v.phase)apply(v);return v}catch(e){toast(e.message)}finally{busy=false}}
+function setBusy(btn,on,label){if(!btn)return;btn.disabled=on;if(on){btn.setAttribute("aria-busy","true");if(label){btn.dataset.t=btn.textContent;btn.textContent=label}}
+ else{btn.removeAttribute("aria-busy");if(btn.dataset.t){btn.textContent=btn.dataset.t;delete btn.dataset.t}}}
+async function act(action,body,btn,label){
+ const g=gen;busy=true;setBusy(btn,true,label);
+ try{const v=await api(action,body);if(g===gen&&v&&v.phase)apply(v);return v}
+ catch(e){if(g===gen){if(e.status===403||e.status===404)exitGame(e.message);else toast(e.message)}}
+ finally{busy=false;if(btn?.isConnected)setBusy(btn,false)}
+}
+function resetLocal(){local={round:0,seed:null,traced:[],guesses:{}};undoStack=[];sig="";V=null;flushed=false}
+function enterGame(r){gen++;practice=null;resetLocal();setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}
+function exitGame(msg){gen++;clearInterval(pollT);clearTimeout(saveT);setSess(null);resetLocal();history.replaceState(null,"",location.pathname);qs.delete("g");home(msg)}
 
-/* ---------- views ---------- */
+/* ---------- home ---------- */
 function home(msg){
- clearInterval(pollT);sig="";document.getElementById("hcode").hidden=true;document.getElementById("leave").hidden=true;
- const code=(qs.get("g")||"").toUpperCase();
- let lv="easy";
+ scrollTo(0,0);lastScreen="";clearInterval(pollT);sig="";practice=null;hcode.hidden=true;leaveBtn.hidden=true;
+ const code=(qs.get("g")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
  app.innerHTML=`<div class="two">
  <section class="panel">
+  <p class="lead">Draw your secret word using <b>only the lines on your board</b>, then guess everyone else's. Everyone plays on their own phone.</p>
   <h2>Join a game</h2>
-  <form id="joinf"><div class="opt"><label for="jcode">Game code</label><input id="jcode" class="codein" maxlength="4" autocomplete="off" value="${esc(code)}" placeholder="ABCD"></div>
-  <div class="opt"><label for="jname">Your name</label><input id="jname" maxlength="16" autocomplete="nickname"></div>
-  <button class="go">Join</button></form>
+  <form id="joinf" novalidate><div class="opt"><label for="jcode">Game code</label><input id="jcode" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="next" value="${esc(code)}" placeholder="ABCD" aria-describedby="jcode-err"><p class="ferr" id="jcode-err" aria-live="polite"></p></div>
+  <div class="opt"><label for="jname">Your name</label><input id="jname" maxlength="16" autocomplete="nickname" enterkeyhint="go" aria-describedby="jname-err"><p class="ferr" id="jname-err" aria-live="polite"></p></div>
+  <button class="go" type="submit">Join game</button></form>
   <hr>
-  <h2>Or start a new one</h2>
-  <form id="newf"><div class="opt"><label for="hname">Your name</label><input id="hname" maxlength="16" autocomplete="nickname"></div>
-  <p class="hint">You'll get a code and a link to send to everyone else. You can change the board, decoys and timers in the lobby.</p>
-  <button class="go">Create game</button></form>
+  <h2>Start a new game</h2>
+  <form id="newf" novalidate><div class="opt"><label for="hname">Your name</label><input id="hname" maxlength="16" autocomplete="nickname" enterkeyhint="go" aria-describedby="hname-err"><p class="ferr" id="hname-err" aria-live="polite"></p></div>
+  <p class="hint">You'll get a code to send to everyone. Board, decoys and timers can be changed in the lobby.</p>
+  <button class="go" type="submit">Create game</button></form>
+  <hr>
+  <button type="button" id="practice">Practice on your own</button>
  </section>
  <section class="how">
-  ${boardSVG(makeBoard(7,lv),[],false)}
+  <div class="homeart">${boardSVG(makeBoard(7,"easy"),[3,4,12,19,20,26,33,40,41],false,"An example board with a few lines traced")}</div>
   <h3 style="margin-top:14px">How to play</h3>
   <ol>
-   <li>Everyone joins on their own phone with the game code.</li>
-   <li>Each player gets a secret word, like <b>cow</b>, and their own random board.</li>
-   <li>Everyone draws at the same time, against the clock, tracing <b>only the lines already on the board</b>.</li>
-   <li>When time's up, everyone sees all the drawings, mixed with decoy words, and guesses which word goes with which drawing.</li>
-   <li>You score 1 point for each drawing you guess right, and 1 point for each player who guesses yours.</li>
+   <li>Everyone gets a secret word, like <b>cow</b>, and a board of random lines.</li>
+   <li>Draw it before the timer runs out by tracing <b>only lines already on the board</b>.</li>
+   <li>Then match each drawing to a word. Watch out for decoys. You get a point for each right guess, and for each player who guesses yours.</li>
   </ol>
  </section></div>`;
- document.getElementById(code?"jname":"jcode").focus({preventScroll:true});
+ if(!matchMedia("(max-width:760px)").matches||code)document.getElementById(code?"jname":"jcode").focus({preventScroll:true});
  if(msg)toast(msg);
- document.getElementById("joinf").onsubmit=async e=>{e.preventDefault();
-  const c=document.getElementById("jcode").value.trim().toUpperCase(),n=document.getElementById("jname").value.trim();
-  if(c.length!==4)return toast("Game codes are 4 letters.");if(!n)return toast("Enter your name.");
-  try{sess=null;const r=await api("join",{code:c,name:n});setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}catch(err){toast(err.message)}};
- document.getElementById("newf").onsubmit=async e=>{e.preventDefault();
-  const n=document.getElementById("hname").value.trim();if(!n)return toast("Enter your name.");
-  try{sess=null;const r=await api("create",{name:n});setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}catch(err){toast(err.message)}};
+ const err=(id,m)=>{document.getElementById(id+"-err").textContent=m||"";document.getElementById(id).setAttribute("aria-invalid",m?"true":"false");if(m)document.getElementById(id).focus()};
+ const ci=document.getElementById("jcode");
+ ci.addEventListener("input",()=>{const v=ci.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);if(v!==ci.value)ci.value=v;err("jcode")});
+ ["jname","hname"].forEach(id=>document.getElementById(id).addEventListener("input",()=>err(id)));
+ const submit=async(e,form,action,body,fields,label)=>{
+  e.preventDefault();const btn=form.querySelector("button[type=submit]");if(btn.disabled)return;
+  setBusy(btn,true,label);
+  try{sess=null;enterGame(await api(action,body))}
+  catch(x){setBusy(btn,false);
+   if(x.status===404&&fields.code)err(fields.code,x.message);
+   else if(/name/i.test(x.message)&&fields.name)err(fields.name,x.message);
+   else toast(x.message)}
+ };
+ document.getElementById("joinf").onsubmit=e=>{
+  const c=ci.value.trim().toUpperCase(),n=document.getElementById("jname").value.trim();
+  err("jcode");err("jname");
+  if(!/^[A-Z]{4}$/.test(c)){e.preventDefault();return err("jcode",c?"Game codes are 4 letters, like ABCD.":"Enter the game code.")}
+  if(!n){e.preventDefault();return err("jname","Enter your name.")}
+  submit(e,e.target,"join",{code:c,name:n},{code:"jcode",name:"jname"},"Joining…");
+ };
+ document.getElementById("newf").onsubmit=e=>{
+  const n=document.getElementById("hname").value.trim();err("hname");
+  if(!n){e.preventDefault();return err("hname","Enter your name.")}
+  submit(e,e.target,"create",{name:n},{name:"hname"},"Creating…");
+ };
+ document.getElementById("practice").onclick=()=>startPractice();
 }
 
-const peopleHTML=(list,key)=>`<ul class="people">${list.map(p=>`<li class="${key&&p[key]?"done":""}">${esc(p.name)}${p.host?" <small>host</small>":""}</li>`).join("")}</ul>`;
+/* ---------- status, settings ---------- */
+const peopleHTML=(list,key)=>`<ul class="people">${list.map(p=>{
+ const canKick=V?.isHost&&p.id!==V.me.id&&!(key&&p[key]);
+ return `<li class="${key&&p[key]?"done":""}">${esc(p.name)}${p.host?" <small>host</small>":""}${canKick?`<button class="kick" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from the game">Remove</button>`:""}</li>`}).join("")}</ul>`;
 function statusHTML(){
  const v=V;
- if(v.phase==="draw"){const n=v.players.filter(p=>p.drawn).length;
-  return `<h3>${n} of ${v.players.length} finished drawing</h3>${peopleHTML(v.players,"drawn")}${v.isHost&&n<v.players.length?`<button id="skip">Don't wait: start guessing now</button>`:""}${lateHTML()}`}
- if(v.phase==="guess"){const n=v.players.filter(p=>p.guessed).length;
-  return `<h3>${n} of ${v.players.length} locked in their guesses</h3>${peopleHTML(v.players,"guessed")}${v.isHost&&n<v.players.length?`<button id="skip">Don't wait: show results now</button>`:""}${lateHTML()}`}
- if(v.phase==="lobby")return `<h3>${v.players.length} player${v.players.length==1?"":"s"} here</h3>${peopleHTML(v.players)}`;
+ if(v.phase==="draw"||v.phase==="guess"){
+  const key=v.phase==="draw"?"drawn":"guessed",n=v.players.filter(p=>p[key]).length,left=v.players.length-n;
+  return `<h3>${n} of ${v.players.length} ${v.phase==="draw"?"finished drawing":"locked in"}</h3>${peopleHTML(v.players,key)}
+  ${v.isHost&&left?`<p class="hint">Someone away from their phone? ${v.endsAt?"The timer will move things on, or you can ":"You can "}move on now${v.players.length>2?" or remove them":""}.</p>
+  <button id="skip">${v.phase==="draw"?"Start guessing now":"Show results now"} (${left} not done)</button>`:""}${lateHTML()}`}
+ if(v.phase==="lobby")return `<h3>${v.players.length} player${v.players.length==1?"":"s"} here</h3>${peopleHTML(v.players)}
+  ${v.players.length<2?`<p class="hint">Share the code above. You need at least one more player to start.</p>`:""}`;
  return lateHTML();
 }
 const lateHTML=()=>V.waiting?.length?`<p class="hint">Joining next round: ${V.waiting.map(esc).join(", ")}</p>`:"";
-function live(){const el=document.getElementById("status");if(el)el.innerHTML=statusHTML()}
+function live(){const el=document.getElementById("status");if(el&&!el.contains(document.activeElement))el.innerHTML=statusHTML()}
 
+const LEVELS={easy:"Easy: a web of lines",hard:"Hard: fewer, wobblier lines"};
 const secName=n=>!n?"No limit":n<60?n+" seconds":n%60?(n/60)+" minutes":n===60?"1 minute":(n/60)+" minutes";
 const secOpts=(list,cur)=>list.map(n=>`<option value="${n}" ${n==cur?"selected":""}>${n?secName(n):"No limit (wait for everyone)"}</option>`).join("");
-const timersText=v=>`Drawing: ${secName(v.drawSecs).toLowerCase()}. Guessing: ${secName(v.guessSecs).toLowerCase()}.`;
+const settingsText=v=>`${LEVELS[v.level]}. ${v.decoys} decoy word${v.decoys==1?"":"s"}. Drawing: ${secName(v.drawSecs).toLowerCase()}. Guessing: ${secName(v.guessSecs).toLowerCase()}.`;
 function settingsHTML(){
- const v=V,lv=(x,t)=>`<button data-level="${x}" aria-pressed="${v.level===x}">${t}</button>`;
- return `<div class="opt"><label>Board</label><div class="seg">${lv("easy","Easy: a web of lines")}${lv("hard","Hard: random scribbles")}</div></div>
- <div class="opt"><label for="decoys">Decoy word cards added to the pile</label><select id="decoys">${[0,1,2,3,4,5,6,8].map(n=>`<option ${n==v.decoys?"selected":""}>${n}</option>`).join("")}</select></div>
+ const v=V,lv=x=>`<button data-level="${x}" aria-pressed="${v.level===x}">${LEVELS[x]}${x==="easy"?" <small>(recommended)</small>":""}</button>`;
+ return `<div class="opt"><label>Board</label><div class="seg">${lv("easy")}${lv("hard")}</div></div>
+ <div class="opt"><label for="decoys">Decoy words mixed in</label><select id="decoys">${[0,1,2,3,4,5,6,8].map(n=>`<option ${n==v.decoys?"selected":""}>${n}</option>`).join("")}</select></div>
  <div class="two" style="gap:12px"><div class="opt"><label for="drawSecs">Drawing time</label><select id="drawSecs">${secOpts([0,45,60,90,120,180,240],v.drawSecs)}</select></div>
  <div class="opt"><label for="guessSecs">Guessing time</label><select id="guessSecs">${secOpts([0,30,45,60,90,120],v.guessSecs)}</select></div></div>`;
 }
 
+/* ---------- lobby ---------- */
 function vLobby(){
  const v=V,link=location.origin+location.pathname+"?g="+v.code;
  app.innerHTML=`<div class="center">
@@ -268,91 +368,150 @@ function vLobby(){
  </div>
  <div class="two">
   <section class="panel"><div id="status" class="status">${statusHTML()}</div></section>
-  <section class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start" ${v.players.length<2?"disabled":""}>Start the round</button>
-   ${v.players.length<2?`<p class="hint" style="margin-top:8px">Waiting for at least one more player.</p>`:""}`
-   :`<h3>Waiting for the host to start</h3><p class="hint">Board: ${v.level==="hard"?"hard, random scribbles":"easy, a web of lines"}. ${v.decoys} decoy word${v.decoys==1?"":"s"}. ${timersText(v)}</p>`}</section>
+  <section class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start" ${v.players.length<2?"disabled":""}>Start the round</button>`
+   :`<h3>Waiting for ${esc(v.hostName||"the host")} to start</h3><p class="hint">${esc(settingsText(v))}</p>`}
+   ${buzzHTML()}</section>
  </div>`;
 }
 
+/* ---------- drawing ---------- */
+const boardLabel=(word,n)=>`Drawing board for your word, ${word}. ${n} line${n==1?"":"s"} traced. Tap or drag along lines to trace them; start a drag on a traced line to erase.`;
+const drawTip=()=>tipHTML("draw","<b>How to draw:</b> tap a line to trace it, or drag across several. Start a drag on a dark line to erase. A few bold outlines read better than lots of detail.");
+const toolsHTML=(rerollLabel,rerollDisabled,doneLabel)=>`<div class="tools"><button id="undo" disabled>Undo</button><button id="clear" disabled>Clear</button>
+  <button id="reroll" ${rerollDisabled?"disabled":""}>${rerollLabel}</button>
+  <button class="go" id="done">${doneLabel}</button>
+  <p class="erasehint"><i aria-hidden="true"></i>To erase, start your drag on a dark line.</p></div>`;
 function vDraw(){
  const v=V,d=v.draw,segs=makeBoard(d.seed,v.level);
  if(local.round!==v.round||local.seed!==d.seed){local.round=v.round;local.seed=d.seed;local.traced=d.traced.slice();undoStack=[]}
  if(d.done){
-  app.innerHTML=`<div class="play"><div>${boardSVG(segs,local.traced,false)}</div>
-  <aside class="side"><div class="card"><small>Your word</small><b>${esc(d.word)}</b><span class="timer" data-timer></span></div>
-   <p><b>Nice. Your drawing is in.</b> Guessing starts when everyone's finished.</p>
+  app.innerHTML=`<div class="play"><div class="bwrap">${boardSVG(segs,local.traced,false,`Your finished drawing of ${d.word}`)}</div>
+  <aside class="side"><div class="card"><small>Your word</small><b>${esc(d.word)}</b><span class="timer" data-timer role="timer"></span></div>
+   <p><b>Nice. Your drawing is in.</b> ${v.endsAt?"Guessing starts when everyone's done or the timer runs out.":"Guessing starts when everyone's done."}</p>
    <button id="edit">Keep editing</button>
    <div id="status" class="status">${statusHTML()}</div></aside></div>`;return}
- app.innerHTML=`<div class="play"><div id="bwrap">${boardSVG(segs,local.traced,true)}</div>
+ app.innerHTML=`<div class="play"><div id="bwrap" class="bwrap">${boardSVG(segs,local.traced,true,boardLabel(d.word,local.traced.length))}</div>
  <aside class="side">
-  <div class="card"><small>Your secret word</small><b>${esc(d.word)}</b><span class="timer" data-timer></span></div>
-  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button>
-  <button id="reroll" ${d.rerollsLeft>0?"":"disabled"} aria-label="New board, ${d.rerollsLeft} left">New board (${d.rerollsLeft})</button>
-  <button class="go" id="done">Done</button></div>
-  <p class="hint">Tap or drag along lines to trace them. Drag starting on a dark line to erase.${V.drawSecs?" Your drawing is saved as you go, so whatever's on the board when time runs out counts.":""}</p>
+  ${drawTip()}
+  <div class="card"><small>Your secret word</small><b>${esc(d.word)}</b><span class="timer" data-timer role="timer"></span></div>
+  ${toolsHTML(`New board (${d.rerollsLeft})`,d.rerollsLeft<=0,"Done")}
+  ${v.drawSecs?`<p class="hint">Your drawing saves as you go. Whatever's on the board when time runs out counts.</p>`:""}
   <div id="status" class="status">${statusHTML()}</div>
  </aside></div>`;
- bindBoard(segs);
+ bindBoard(segs,d.word);
 }
 
-let saveT;const saveDrawing=()=>{clearTimeout(saveT);saveT=setTimeout(()=>api("draw",{traced:local.traced}).catch(e=>toast(e.message)),500)};
-function bindBoard(segs){
- const svg=document.getElementById("board");let mode=null,batch=null;
+let saveT=null;const saveDrawing=()=>{if(practice)return;clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;api("draw",{traced:local.traced}).catch(e=>toast(e.message))},400)};
+// If the page is closed, reloaded or backgrounded with a save still waiting, send it right away.
+const flushSave=()=>{if(saveT==null||!sess||practice)return;clearTimeout(saveT);saveT=null;
+ fetch("/api/draw",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...sess,traced:local.traced}),keepalive:true}).catch(()=>{})};
+addEventListener("pagehide",flushSave);document.addEventListener("visibilitychange",()=>{if(document.hidden)flushSave()});
+function bindBoard(segs,word){
+ const svg=document.getElementById("board");let mode=null,batch=null,nearEl=null;
  const el=i=>svg.querySelector(`path[data-i="${i}"]`);
- const sync=()=>svg.querySelectorAll("path").forEach(x=>{const on=local.traced.includes(+x.dataset.i);x.classList.toggle("t",on);if(on)x.parentNode.appendChild(x)});
+ const cur=document.createElementNS("http://www.w3.org/2000/svg","circle");cur.setAttribute("class","cur");cur.setAttribute("r","0");svg.appendChild(cur);
+ const showCur=(p,r)=>{cur.setAttribute("cx",p[0]);cur.setAttribute("cy",p[1]);cur.setAttribute("r",r)};
+ // Fingers are less precise than a mouse, so touch gets bigger snap distances.
+ const R=e=>e.pointerType==="mouse"?{hit:28,move:22,near:44}:{hit:44,move:34,near:60};
+ const tools=()=>{const u=document.getElementById("undo"),c=document.getElementById("clear");if(u)u.disabled=!undoStack.length;if(c)c.disabled=!local.traced.length;
+  svg.setAttribute("aria-label",boardLabel(word,local.traced.length))};
+ const setNear=i=>{const x=i>=0?el(i):null;if(x===nearEl)return;nearEl?.classList.remove("near");nearEl=x;x?.classList.add("near")};
+ const sync=()=>{svg.querySelectorAll("path").forEach(x=>{const on=local.traced.includes(+x.dataset.i);x.classList.toggle("t",on);if(on)x.parentNode.appendChild(x)});tools()};
  const pt=e=>{const r=svg.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S,(e.clientY-r.top)/r.height*S]};
  const apply=i=>{if(i<0)return;const has=local.traced.includes(i);
-  if(mode==="add"&&!has){local.traced.push(i);batch.push(["add",i]);const x=el(i);x.classList.add("t");x.parentNode.appendChild(x)}
-  else if(mode==="del"&&has){local.traced=local.traced.filter(x=>x!==i);batch.push(["del",i]);el(i).classList.remove("t")}};
- svg.onpointerdown=e=>{e.preventDefault();const i=nearest(segs,pt(e),30);mode=i>=0&&local.traced.includes(i)?"del":"add";batch=[];
-  try{svg.setPointerCapture(e.pointerId)}catch(_){}apply(i)};
- svg.onpointermove=e=>{if(mode)apply(nearest(segs,pt(e),24))};
- svg.onpointerup=svg.onpointercancel=()=>{if(mode&&batch.length){undoStack.push(batch);saveDrawing()}mode=null};
+  if(mode==="add"&&!has){local.traced.push(i);batch.push(["add",i]);const x=el(i);x.classList.add("t");x.parentNode.appendChild(x);tools()}
+  else if(mode==="del"&&has){local.traced=local.traced.filter(x=>x!==i);batch.push(["del",i]);el(i).classList.remove("t");tools()}};
+ svg.onpointerdown=e=>{e.preventDefault();const p=pt(e),r=R(e),i=nearest(segs,p,r.hit);
+  mode=i>=0&&local.traced.includes(i)?"del":"add";batch=[];svg.classList.toggle("erasing",mode==="del");showCur(p,r.move);
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}apply(i);setNear(-1)};
+ svg.onpointermove=e=>{const p=pt(e),r=R(e);
+  if(mode){apply(nearest(segs,p,r.move));showCur(p,r.move);setNear(-1)}
+  else if(e.pointerType==="mouse")setNear(nearest(segs,p,r.near))};
+ const end=()=>{if(mode&&batch.length){undoStack.push(batch);saveDrawing()}mode=null;svg.classList.remove("erasing");cur.setAttribute("r","0");tools()};
+ svg.onpointerup=svg.onpointercancel=end;
+ svg.onpointerleave=e=>{if(!mode)setNear(-1)};
  document.getElementById("undo").onclick=()=>{const b=undoStack.pop();if(!b)return;
   for(const[k,i]of b.reverse())local.traced=k==="add"?local.traced.filter(x=>x!==i):[...local.traced,i];sync();saveDrawing()};
  document.getElementById("clear").onclick=()=>{if(!local.traced.length)return;undoStack.push(local.traced.map(i=>["del",i]));local.traced=[];sync();saveDrawing()};
+ tools();
 }
 
+/* ---------- practice (solo, nothing sent to the server) ---------- */
+function startPractice(){scrollTo(0,0);gen++;clearInterval(pollT);V=null;sig="";practice={level:practice?.level||"easy",word:WORDS[Math.floor(Math.random()*WORDS.length)],seed:Math.floor(Math.random()*1e9)};local.traced=[];undoStack=[];vPractice()}
+function vPractice(){
+ const p=practice,segs=makeBoard(p.seed,p.level),lv=x=>`<button data-plevel="${x}" aria-pressed="${p.level===x}">${LEVELS[x]}</button>`;
+ hcode.hidden=true;leaveBtn.hidden=true;
+ app.innerHTML=`<div class="play"><div id="bwrap" class="bwrap">${boardSVG(segs,local.traced,true,boardLabel(p.word,local.traced.length))}</div>
+ <aside class="side">
+  ${drawTip()}
+  <div class="card"><small>Practice word</small><b>${esc(p.word)}</b></div>
+  ${toolsHTML("New board",false,"New word")}
+  <div class="seg">${lv("easy")}${lv("hard")}</div>
+  <button class="link" id="pback">Back to the home screen</button>
+ </aside></div>`;
+ bindBoard(segs,p.word);
+}
+
+/* ---------- guessing ---------- */
 function vGuess(){
  const v=V;
  if(local.guessRound!==v.round){local.guessRound=v.round;local.guesses={...v.guesses}}
  if(v.guessed){
-  app.innerHTML=`<div class="center"><h2>Guesses locked in</h2><span class="timer" data-timer></span><p>Results show up when everyone's done.</p><button id="unlock">Change my guesses</button>
+  app.innerHTML=`<div class="center"><h2>Guesses locked in</h2><span class="timer" data-timer role="timer"></span><p>Results show up when everyone's done${v.endsAt?" or the timer runs out":""}.</p><button id="unlock">Change my guesses</button>
    <div id="status" class="status" style="justify-items:center">${statusHTML()}</div></div>`;return}
- app.innerHTML=`<div class="headrow"><h2>Which drawing is which?</h2><span class="timer" data-timer></span></div>
- <p class="hint">Pick a word for each board. Your own board and word are left out, and each word can only be used once. ${v.decoys?`Some of these words are decoys that nobody drew.`:""}</p>
- <div class="words">${v.words.map(w=>`<span>${esc(w)}</span>`).join("")}</div>
- <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">Board ${L(i)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false)}
-  ${b.mine?`<p class="hint"><b>Yours</b> (${esc(v.myWord)})</p>`:`<select data-b="${i}" aria-label="Word for board ${L(i)}"><option value="">Choose a word…</option>${v.words.map(w=>`<option ${local.guesses[i]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`).join("")}</div>
- <p class="row" style="margin-top:20px"><button class="go" id="lock">Lock in my guesses</button><span class="hint" id="warn"></span></p>
+ app.innerHTML=`${tipHTML("guess","<b>How to guess:</b> each board was drawn by another player. Pick the word you think it is. Some words are decoys nobody drew. Your guesses save as you pick, so lock in when you're happy.")}
+ <div class="headrow"><h2>Which drawing is which?</h2><span class="timer" data-timer role="timer"></span></div>
+ <p class="hint">Each word can only be used once. Your own board is left out.${v.decoys?" Some words are decoys.":""}</p>
+ <div class="words" aria-label="Words to choose from">${v.words.map(w=>`<span>${esc(w)}</span>`).join("")}</div>
+ <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">Board ${L(i)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false,b.mine?`Board ${L(i)}: your drawing of ${v.myWord}`:`Board ${L(i)}: another player's drawing`)}
+  ${b.mine?`<p class="hint"><b>Yours</b> (${esc(v.myWord)})</p>`:`<select data-b="${i}" aria-label="Your guess for board ${L(i)}"><option value="">Choose a word…</option>${v.words.map(w=>`<option ${local.guesses[i]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`).join("")}</div>
+ <p class="row" style="margin-top:20px"><button class="go" id="lock">Lock in my guesses</button><span class="hint" id="warn" aria-live="polite"></span></p>
  <div id="status" class="status">${statusHTML()}</div>`;
  const sync=()=>{const used=Object.values(local.guesses);app.querySelectorAll("select[data-b]").forEach(s=>[...s.options].forEach(o=>{o.disabled=!!o.value&&used.includes(o.value)&&local.guesses[s.dataset.b]!==o.value}))};
  app.querySelectorAll("select[data-b]").forEach(s=>s.onchange=()=>{if(s.value)local.guesses[s.dataset.b]=s.value;else delete local.guesses[s.dataset.b];sync();
+  const w=document.getElementById("warn");if(w){w.textContent="";delete w.dataset.once}
   api("guess",{guesses:local.guesses}).catch(e=>toast(e.message))});
  sync();
 }
 
+/* ---------- results ---------- */
+function resultsTitle(v,tot){
+ if(!v.inRound)return "You're in! You'll play starting next round";
+ if(!tot.length)return "Round over";
+ const best=tot[0].total,top=tot.filter(t=>t.total===best).map(t=>t.name);
+ if(best===0)return "No points yet. Tough crowd!";
+ if(top.length===1)return `${top[0]} leads with ${pts(best)}`;
+ if(top.length===tot.length)return `Everyone's tied on ${pts(best)}`;
+ return `${andList(top)} are tied for the lead on ${pts(best)}`;
+}
 function vResults(){
- const v=V,tot=v.scores.slice().sort((a,b)=>b.total-a.total),max=Math.max(1,...tot.map(t=>t.total));
- const top=tot.filter(t=>t.total===tot[0].total).map(t=>t.name),pts=`${tot[0].total} point${tot[0].total==1?"":"s"}`;
- app.innerHTML=`<h2>${top.length>1?(top.length===tot.length?"Everyone is tied on "+pts:esc(top.join(" and "))+" are tied on "+pts):esc(top[0])+" leads with "+pts}</h2>
- <div class="two"><div class="panel"><h3>Total after round ${v.round}</h3><div class="scores">${tot.map(t=>`<div class="bar"><b>${esc(t.name)}</b><span style="width:${Math.max(4,t.total/max*100)}%"></span><span>${t.total}</span></div>`).join("")}</div>
-  <p class="hint">This round: ${(v.roundScores||[]).map(s=>`${esc(s.name)} +${s.points}`).join(", ")}</p></div>
-  <div class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start">Start the next round</button>`:`<h3>Waiting for the host to start the next round</h3>`}
-   <div id="status" class="status">${statusHTML()}</div></div></div>
- ${v.inRound?`<h3 style="margin-top:20px">The decoys were</h3><div class="words">${v.decoyWords.map(w=>`<span class="decoy">${esc(w)}</span>`).join("")||"<span>none</span>"}</div>
- <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">${esc(b.word)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false)}
-  <div class="res"><span>Board ${L(i)}, drawn by <b>${esc(b.owner)}</b></span>
-  ${b.guesses.map(g=>`<span>${esc(g.name)}: ${g.guess===b.word?`<span class="ok">✓ ${esc(b.word)}</span>`:`<span class="no">✗ ${esc(g.guess||"no guess")}</span>`}</span>`).join("")}</div></div>`).join("")}</div>`:""}`;
+ const v=V,tot=(v.scores||[]).slice().sort((a,b)=>b.total-a.total),max=Math.max(1,...tot.map(t=>t.total));
+ const rs=(v.roundScores||[]).filter(s=>s.points>0).sort((a,b)=>b.points-a.points);
+ const boards=v.boards||[];
+ app.innerHTML=`<h2>${esc(resultsTitle(v,tot))}</h2>
+ ${!v.inRound?`<p class="lead">Here's how the last round went while you were joining.</p>`:""}
+ <div class="two"><div class="panel"><h3>Scores after round ${v.round}</h3>
+  ${tot.length?`<div class="scores">${tot.map(t=>`<div class="bar"><b>${esc(t.name)}</b><span class="track" role="img" aria-label="${esc(t.name)}: ${pts(t.total)}"><i style="width:${t.total/max*100}%"></i></span><span>${t.total}</span></div>`).join("")}</div>`:`<p class="hint">No scores yet.</p>`}
+  ${v.roundScores?.length?(rs.length?`<p class="hint" style="margin:10px 0 6px">Points this round</p><div class="chips">${rs.map(s=>`<span>+${s.points} ${esc(s.name)}</span>`).join("")}</div>`:`<p class="hint">Nobody scored this round.</p>`):""}</div>
+  <div class="panel">${v.isHost?`${settingsHTML()}<button class="go" id="start">Start the next round</button>`:`<h3>Waiting for ${esc(v.hostName||"the host")} to start the next round</h3><p class="hint">${esc(settingsText(v))}</p>`}
+   ${buzzHTML()}<div id="status" class="status">${statusHTML()}</div></div></div>
+ ${v.decoyWords?.length?`<h3 style="margin-top:20px">The decoys were</h3><div class="words">${v.decoyWords.map(w=>`<span class="decoy">${esc(w)}</span>`).join("")}</div>`:""}
+ ${boards.length?`<div class="grid" style="margin-top:16px">${boards.map((b,i)=>`<div class="tile"><span class="tag">${esc(b.word)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false,`Board ${L(i)}: ${b.owner}'s drawing of ${b.word}`)}
+  <div class="res"><span>Board ${L(i)}, drawn by <b>${esc(b.owner)}</b>${b.mine?" (you)":""}</span>
+  ${b.guesses?.length?b.guesses.map(g=>`<span>${esc(g.name)}: ${g.guess===b.word?`<span class="ok">✓ ${esc(b.word)}</span>`:`<span class="no">✗ ${esc(g.guess||"no guess")}</span>`}</span>`).join(""):`<span class="hint">No guesses</span>`}</div></div>`).join("")}</div>`:""}`;
 }
 
 function vLate(){
- app.innerHTML=`<div class="center"><h2>You're in, ${esc(V.me.name)}!</h2><p>A round is already going. You'll get a word when the next round starts.</p>
+ app.innerHTML=`<div class="center"><h2>You're in, ${esc(V.me.name)}!</h2>
+ <p>You'll play starting next round. Right now everyone is ${V.phase==="draw"?"drawing":"guessing"}.</p>
+ <span class="timer" data-timer role="timer"></span>
  <div id="status" class="status" style="justify-items:center">${statusHTML()}</div></div>`;
 }
 
+let lastScreen="";
 function render(){
- const v=V;
+ const v=V,screen=[v.phase,v.round,v.inRound].join();
+ if(screen!==lastScreen){lastScreen=screen;scrollTo(0,0)}
  if(v.phase==="lobby")vLobby();
  else if(v.phase==="results")vResults();
  else if(!v.inRound)vLate();
@@ -361,28 +520,41 @@ function render(){
 }
 
 /* ---------- buttons ---------- */
-app.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t||!V)return;
- if(t.dataset.level)act("settings",{level:t.dataset.level});
- else if(t.id==="start")act("start");
- else if(t.id==="skip")act("skip");
+app.addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;
+ if(t.dataset.tip){tips[t.dataset.tip]=1;store.set("ldl-tips",tips);document.getElementById("tip-"+t.dataset.tip)?.remove();return}
+ if(practice){
+  if(t.id==="reroll"){practice.seed=Math.floor(Math.random()*1e9);local.traced=[];undoStack=[];vPractice()}
+  else if(t.id==="done")startPractice();
+  else if(t.dataset.plevel){practice.level=t.dataset.plevel;practice.seed=Math.floor(Math.random()*1e9);local.traced=[];undoStack=[];vPractice()}
+  else if(t.id==="pback"){practice=null;local.traced=[];home()}
+  return}
+ if(!V)return;
+ if(t.dataset.level)act("settings",{level:t.dataset.level},t);
+ else if(t.dataset.kick){const name=t.closest("li")?.firstChild?.textContent||"that player";act("kick",{target:t.dataset.kick},t).then(v=>v&&toast(`Removed ${name}.`))}
+ else if(t.id==="start")act("start",{},t,"Starting…");
+ else if(t.id==="skip")act("skip",{},t,"Moving on…");
  else if(t.id==="copy"){try{await navigator.clipboard.writeText(document.getElementById("link").value);t.textContent="Copied"}catch(_){document.getElementById("link").select();toast("Select the link and copy it.")}}
-  else if(t.id==="reroll"){await act("draw",{traced:local.traced,reroll:true})}
- else if(t.id==="done"){clearTimeout(saveT);await act("draw",{traced:local.traced,done:true})}
- else if(t.id==="edit")act("draw",{done:false});
+ else if(t.id==="reroll"){
+  if(local.traced.length&&!t.dataset.sure){t.dataset.sure=1;t.dataset.orig=t.textContent;t.textContent="Tap again";setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent=t.dataset.orig}},3000);return}
+  act("draw",{traced:local.traced,reroll:true},t,"Loading…")}
+ else if(t.id==="done"){clearTimeout(saveT);act("draw",{traced:local.traced,done:true},t,"Saving…")}
+ else if(t.id==="edit")act("draw",{done:false},t);
  else if(t.id==="lock"){const need=V.boards.length-1,have=Object.keys(local.guesses).length,w=document.getElementById("warn");
   if(have<need&&!w.dataset.once){w.dataset.once=1;w.textContent=`${need-have} board${need-have>1?"s":""} still blank. Tap again to lock in anyway.`;return}
-  act("guess",{guesses:local.guesses,done:true})}
- else if(t.id==="unlock")act("guess",{done:false});
+  act("guess",{guesses:local.guesses,done:true},t,"Locking in…")}
+ else if(t.id==="unlock")act("guess",{done:false},t);
 });
-app.addEventListener("change",e=>{const id=e.target.id;if(V&&["decoys","drawSecs","guessSecs"].includes(id))act("settings",{[id]:+e.target.value})});
-const leaveBtn=document.getElementById("leave");let leaveT;
-leaveBtn.onclick=async()=>{
- if(!leaveBtn.classList.contains("warn")){leaveBtn.classList.add("warn");leaveBtn.textContent="Tap again";if(V?.isHost&&V.players.length>1)toast("If you leave, someone else becomes the host.");
-  clearTimeout(leaveT);leaveT=setTimeout(()=>{leaveBtn.classList.remove("warn");leaveBtn.textContent="Leave"},3500);return}
- clearTimeout(leaveT);leaveBtn.classList.remove("warn");leaveBtn.textContent="Leave";
- try{await api("leave")}catch(e){}
- setSess(null);V=null;history.replaceState(null,"",location.pathname);home("You left the game.");
+app.addEventListener("change",e=>{const id=e.target.id;
+ if(id==="buzz"){store.set("ldl-buzz",e.target.checked);if(e.target.checked){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume?.();beep(false)}catch(_){}}return}
+ if(V&&["decoys","drawSecs","guessSecs"].includes(id))act("settings",{[id]:+e.target.value},e.target)});
+// Leave works on the first tap: drop the session locally right away, then tell the server.
+leaveBtn.onclick=()=>{
+ const s=sess,wasHost=V?.isHost&&V.players.length>1;
+ exitGame(wasHost?"You left the game. Someone else is host now.":"You left the game.");
+ if(s)fetch("/api/leave",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(s),keepalive:true}).catch(()=>{});
 };
+// Audio can only start after a tap, so wake it on the first interaction if the player turned sound on earlier.
+addEventListener("pointerdown",()=>{if(buzzOn()&&!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){}}},{once:true});
 
 /* ---------- boot ---------- */
 const urlCode=(qs.get("g")||"").toUpperCase();

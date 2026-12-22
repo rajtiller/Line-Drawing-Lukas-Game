@@ -10,7 +10,7 @@ An online party drawing game. Everyone plays at the same time on their own phone
 4. When all the drawings are in, everyone sees every board, mixed with decoy words, and guesses which word goes with which drawing.
 5. You score 1 point per drawing you guess right, and 1 point per player who guesses yours. Scores carry over between rounds.
 
-Drawing and guessing are timed (90 and 60 seconds by default), so everyone moves through the round together; whatever is on your board when time runs out counts. The host picks easy boards (a web of lines) or hard ones (random scribbles), the number of decoys, and the timers (or no limit), and can move the game on early. Anyone can leave at any time from the Leave button; if the host leaves, someone else becomes host. People who join mid-round play from the next round. Works on phones and desktop.
+Drawing and guessing are timed (90 and 60 seconds by default), so everyone moves through the round together; whatever is on your board when time runs out counts. The host picks easy boards (a web of lines) or hard ones (random scribbles), the number of decoys, and the timers (or no limit), and can move the game on early. Anyone can leave at any time from the Leave button; if the host leaves, someone else becomes host. People who join mid-round play from the next round, and the host can remove anyone who's gone idle. There's also a solo **Practice** mode that never touches the server, and an optional beep and buzz for the last 5 seconds of a timer (off by default). Works on phones and desktop.
 
 ## How it's built
 

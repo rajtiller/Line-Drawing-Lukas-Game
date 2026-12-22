@@ -39,6 +39,7 @@ async function loadGame(store, code) {
   const meta = code && await store.get(metaKey(code), { type: "json" });
   if (!meta) fail(404, "No game with that code. Check the code and try again.");
   const [players, t] = await Promise.all([loadPlayers(store, code), meta.round ? store.get(tKey(code, meta.round), { type: "json" }) : null]);
+  for (const p of players) if (meta.kicked?.includes(p.id)) p.left = true;
   const g = { code, meta, players, guessStart: t?.at ?? null, now: Date.now() };
   // Record when guessing began, so everyone's guess timer counts from the same moment.
   if (phaseOf(g) !== "draw" && meta.round && g.guessStart == null) {
@@ -113,7 +114,7 @@ function view(g, me) {
     code: meta.code, phase, round: meta.round, level: meta.level, decoys: meta.decoys,
     drawSecs: meta.drawSecs, guessSecs: meta.guessSecs, now: g.now,
     endsAt: phase === "draw" ? drawEnds(meta) : phase === "guess" ? guessEnds(g) : null,
-    isHost: meta.hostId === me.id, me: { id: me.id, name: me.name }, inRound,
+    isHost: meta.hostId === me.id, hostName: players.find(p => p.id === meta.hostId)?.name ?? "", me: { id: me.id, name: me.name }, inRound,
     players: (phase === "lobby" ? active(players) : r).map(p => ({ id: p.id, name: p.name, host: p.id === meta.hostId, drawn: !!cur(meta, p)?.drawn, guessed: !!cur(meta, p)?.guessed })),
     waiting: phase === "lobby" ? [] : active(players).filter(p => !meta.roster.includes(p.id)).map(p => p.name),
   };
@@ -122,7 +123,7 @@ function view(g, me) {
   if (phase === "results") for (const [id, n] of Object.entries(roundScores(meta, players))) if (id in totals) totals[id] += n;
   v.scores = active(players).filter(p => meta.round > 0).map(p => ({ name: p.name, total: totals[p.id] }));
 
-  if (!inRound) return v;
+  if (!inRound && phase !== "results") return v;
   if (phase === "draw") {
     const c = cur(meta, me);
     v.draw = { word: meta.words[me.id], seed: seedOf(meta, me), traced: tracedOf(meta, me), rerollsLeft: meta.rerolls - (c?.rerollsUsed ?? 0), done: !!c?.drawn };
@@ -260,6 +261,17 @@ async function run(store, action, b) {
       }
       if (typeof b.done === "boolean") p.guessed = b.done;
       await save(p);
+      return view(g, me);
+    }
+
+    case "kick": {
+      host || fail(403, "Only the host can remove players.");
+      const target = active(players).find(p => p.id === b.target);
+      target || fail(404, "That player isn't in the game.");
+      target.id === me.id && fail(400, "Use Leave to leave the game yourself.");
+      meta.kicked = [...(meta.kicked ?? []), target.id];
+      target.left = true;
+      await store.setJSON(metaKey(code), meta);
       return view(g, me);
     }
 
