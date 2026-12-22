@@ -1,0 +1,197 @@
+# How https://github.com/rajtiller/ai-playtester plays this game on every PR.
+app:
+  install: npm ci
+  start: npm run dev
+  port: 8888
+
+about: |
+  A party drawing game played on phones. A host creates a game and gets a
+  4-letter code; the others join with it. Each round:
+  1. Drawing: every player gets a secret word and their own random board of
+     lines. They draw by tapping or dragging along lines already on the board.
+     Free drawing is not possible, on purpose. Starting a drag on a traced
+     (dark) line erases instead. "New board (n)" swaps the board n times a round.
+  2. Guessing: when everyone is done (or the timer runs out, or the host moves
+     on), everyone sees all boards and picks a word for each board except their
+     own. Decoy words belong to nobody. A word can be used only once per player.
+  3. Results: 1 point for each drawing you guess right, and 1 point to the
+     owner for each player who guesses theirs. Totals carry over between rounds.
+  Rules that are intended:
+  - A player's word must stay secret from the others until results. While
+    guessing, all words are listed, but not whose they are.
+  - Only the host can change settings, start rounds, move the game on and
+    remove players. If the host leaves, someone else becomes host.
+  - People who join mid-round wait and play from the next round. Someone who
+    leaves mid-round still has their drawing in that round.
+  - At least 2 players are needed to start a round.
+  - Other players' screens update by polling, up to about 2 seconds late.
+  - Locking in with blank guesses asks for a second tap. So does "New board"
+    when something is already drawn.
+  - Random words and boards: drawings will not look like the word. Bad drawings
+    and wrong guesses are the players' doing, not a bug.
+  - Practice mode is solo and never leaves the drawing screen.
+
+checks:
+  - name: Home screen and form errors
+    players: [{ name: Pia, viewport: phone }, { name: Dov, viewport: desktop }]
+    steps:
+      - wait_for: "button:has-text('Create game')"
+      - screenshot: home
+      - check_layout: true
+      - tap: "button:has-text('Join game')"
+      - { expect_text: "#jcode-err", value: "Enter the game code", problem: "Joining without a code shows no message" }
+      - { fill: "#jcode", value: "ZZZZ" }
+      - { fill: "#jname", value: "Zed" }
+      - tap: "button:has-text('Join game')"
+      - { expect_text: "#jcode-err", value: "No game with that code", problem: "A wrong game code shows no message" }
+      - tap: "button:has-text('Create game')"
+      - { expect_text: "#hname-err", value: "Enter your name", problem: "Creating a game without a name shows no message" }
+
+  - name: Practice mode
+    players: [{ name: Pia, viewport: phone }, { name: Dov, viewport: desktop }]
+    steps:
+      - tap: "#practice"
+      - wait_for: "#board"
+      - check_layout: true
+      - drag: "#board"
+      - { expect_js: "document.querySelectorAll('#board path.t').length > 0", problem: "Dragging on the practice board traces nothing" }
+      - screenshot: practice
+      - tap: "#undo"
+      - { expect_js: "document.querySelectorAll('#board path.t').length === 0", problem: "Undo doesn't remove the last line in practice" }
+      - drag: "#board"
+      - tap: "#clear"
+      - { expect_js: "document.querySelectorAll('#board path.t').length === 0", problem: "Clear doesn't empty the practice board" }
+      - tap: "#pback"
+      - wait_for: "button:has-text('Create game')"
+
+  - name: Two full rounds with 3 players
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }, { name: Dee, viewport: desktop }]
+    steps:
+      - { player: Ann, fill: "#hname", value: "Ann" }
+      - { player: Ann, tap: "button:has-text('Create game')" }
+      - { player: Ann, save: ".big", as: code }
+      - { player: [Bob, Dee], fill: "#jcode", value: "{{code}}" }
+      - { player: Bob, fill: "#jname", value: "Bob" }
+      - { player: Dee, fill: "#jname", value: "Dee" }
+      - { player: [Bob, Dee], tap: "button:has-text('Join game')" }
+      - { expect_text: "#status", value: "3 players here", problem: "The lobby doesn't show all 3 players" }
+      - { player: Ann, select: "#drawSecs", value: "0" }
+      - { player: Ann, select: "#guessSecs", value: "0" }
+      - check_layout: true
+      - screenshot: lobby
+      # Round 1
+      - mark_traffic: true
+      - { player: Ann, tap: "#start" }
+      - wait_for: "#board"
+      - { save: ".card b", as: word }
+      - check_layout: true
+      - drag: "#board"
+      - { expect_js: "document.querySelectorAll('#board path.t').length > 0", problem: "Dragging on the board traces nothing" }
+      - screenshot: drawing
+      - { wait: 1 }
+      - { no_leak: word, severity: critical, problem: "Another player's secret word leaks while drawing" }
+      - tap: "#done"
+      - wait_for: "#lock"
+      # Ann guesses everything right, so there are always points to check.
+      - { save_js: "[...document.querySelectorAll('.tile')].findIndex(t => !t.querySelector('select'))", as: board }
+      - { player: Ann, select: "select[data-b='{{Bob.board}}']", value: "{{Bob.word}}" }
+      - { player: Ann, select: "select[data-b='{{Dee.board}}']", value: "{{Dee.word}}" }
+      - { player: [Bob, Dee], select_unused: "select[data-b]" }
+      - check_layout: true
+      - screenshot: guessing
+      - tap: "#lock"
+      - wait_for: ".scores"
+      - check_layout: true
+      - screenshot: results
+      # Recount the points from the guesses on the results screen.
+      - expect_js: &recount |
+          (() => {
+            const pts = {}, prev = vars[me].totals || {};
+            const add = n => pts[n] = (pts[n] || 0) + 1;
+            for (const res of document.querySelectorAll('.tile .res')) {
+              const owner = res.querySelector('b').textContent;
+              for (const line of res.querySelectorAll(':scope > span')) {
+                if (line.querySelector('.ok')) { add(owner); add(line.textContent.split(':')[0]); }
+              }
+            }
+            for (const bar of document.querySelectorAll('.scores .bar')) {
+              const name = bar.querySelector('b').textContent, shown = Number(bar.lastElementChild.textContent);
+              const want = (prev[name] || 0) + (pts[name] || 0);
+              if (shown !== want) return `${name}'s total is shown as ${shown}, but it should be ${want}: ${prev[name] || 0} from earlier rounds plus ${pts[name] || 0} from this round's correct guesses.`;
+            }
+            return document.querySelectorAll('.scores .bar').length === 3 || 'The results do not list all 3 players.';
+          })()
+        severity: high
+        problem: "The scores are wrong"
+      - save_js: "Object.fromEntries([...document.querySelectorAll('.scores .bar')].map(b => [b.querySelector('b').textContent, Number(b.lastElementChild.textContent)]))"
+        as: totals
+      # Round 2
+      - mark_traffic: true
+      - { player: Ann, tap: "#start" }
+      - wait_for: "#board"
+      - { save: ".card b", as: word }
+      - { expect_js: "document.querySelectorAll('#board path.t').length === 0", problem: "Round 2 starts with old lines on the board" }
+      - drag: "#board"
+      - { wait: 1 }
+      - { no_leak: word, severity: critical, problem: "Another player's secret word leaks while drawing" }
+      - tap: "#done"
+      - wait_for: "#lock"
+      # Bob guesses everything right, so there are always points to check.
+      - { save_js: "[...document.querySelectorAll('.tile')].findIndex(t => !t.querySelector('select'))", as: board }
+      - { player: Bob, select: "select[data-b='{{Ann.board}}']", value: "{{Ann.word}}" }
+      - { player: Bob, select: "select[data-b='{{Dee.board}}']", value: "{{Dee.word}}" }
+      - { player: [Ann, Dee], select_unused: "select[data-b]" }
+      - tap: "#lock"
+      - wait_for: ".scores"
+      - { expect_js: *recount, severity: high, problem: "The scores are wrong after round 2" }
+
+flows:
+  - name: Practice
+    players: [{ name: Pia, viewport: phone }]
+    max_steps: 18
+    goal: |
+      Open Practice from the home screen. Try to draw the word properly with a
+      few drags and taps along lines. Try Undo, Clear, erasing by dragging over
+      a dark line, New board, New word, and the Hard board. Go back to the home
+      screen.
+
+  - name: Full game with 3 players
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }, { name: Dee, viewport: desktop }]
+    max_steps: 45
+    goal: |
+      Ann creates a game; Bob and Dee join with the code. Ann sets both timers
+      to no limit and starts. Everyone draws something and presses Done, then
+      everyone guesses and locks in. On the results screen, work out every
+      player's points from the guesses shown and compare them with the scores.
+      Play a second round on the Hard board and check that the totals add up.
+
+  - name: Leaving and joining mid-round
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }, { name: Dee, viewport: phone }, { name: Eve, viewport: phone }]
+    max_steps: 40
+    goal: |
+      Ann creates a game with no time limits; Bob and Dee join, Ann starts.
+      While they draw, Eve joins with the code and should wait for the next
+      round. Then Bob leaves mid-round: the others should be able to carry on.
+      Then Ann, the host, leaves: someone else should become host and be able to
+      move the game on. Finish the round, and start the next one with Eve in it.
+      Also try reloading one player's page mid-round.
+
+  - name: Timers running out
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }]
+    max_steps: 25
+    goal: |
+      Ann creates a game and Bob joins. Set drawing to 45 seconds and guessing
+      to 30 seconds, and start. Both draw a little but nobody presses Done: use
+      waits until drawing ends, and check that the drawings were kept and
+      guessing starts by itself. Then make a guess without locking in, wait for
+      guessing to end, and check that results appear and the guess counted.
+
+  - name: Breaking the rules
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: desktop }]
+    max_steps: 30
+    goal: |
+      Try things the game should refuse or handle: joining with a wrong or
+      too-short code, no name, a very long name, a name someone already has, and
+      starting alone. Then play a round while double-tapping buttons, using one
+      word for two boards, changing guesses after locking in, and using up the
+      New board button. Look for anything that gets stuck.
