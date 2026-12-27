@@ -25,6 +25,8 @@ about: |
     leaves mid-round still has their drawing in that round.
   - At least 2 players are needed to start a round.
   - Other players' screens update by polling, up to about 2 seconds late.
+  - Guesses and drawings save as you go. When a timer runs out, or the host
+    moves on, they count even if the player never pressed Done or Lock in.
   - Locking in with blank guesses asks for a second tap. So does "New board"
     when something is already drawn.
   - Random words and boards: drawings will not look like the word. Bad drawings
