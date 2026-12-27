@@ -435,7 +435,7 @@ function bindBoard(segs,word){
  svg.onpointerleave=e=>{if(!mode)setNear(-1)};
  document.getElementById("undo").onclick=()=>{const b=undoStack.pop();if(!b)return;
   for(const[k,i]of b.reverse())local.traced=k==="add"?local.traced.filter(x=>x!==i):[...local.traced,i];sync();saveDrawing()};
- document.getElementById("clear").onclick=()=>{if(!local.traced.length)return;undoStack.push(local.traced.map(i=>["del",i]));local.traced=[];sync();saveDrawing()};
+ document.getElementById("clear").onclick=()=>{if(!local.traced.length)return;undoStack.push(local.traced.map(i=>["del",i]));tools()};
  tools();
 }
 
@@ -468,7 +468,7 @@ function vGuess(){
  <div class="words" aria-label="Words to choose from">${v.words.map(w=>`<span>${esc(w)}</span>`).join("")}</div>
  <div class="grid">${v.boards.map((b,i)=>`<div class="tile"><span class="tag">Board ${L(i)}</span>${boardSVG(makeBoard(b.seed,v.level),b.traced,false,b.mine?`Board ${L(i)}: your drawing of ${v.myWord}`:`Board ${L(i)}: another player's drawing`)}
   ${b.mine?`<p class="hint"><b>Yours</b> (${esc(v.myWord)})</p>`:`<select data-b="${i}" aria-label="Your guess for board ${L(i)}"><option value="">Choose a word…</option>${v.words.map(w=>`<option ${local.guesses[i]===w?"selected":""}>${esc(w)}</option>`).join("")}</select>`}</div>`).join("")}</div>
- <p class="row" style="margin-top:20px"><button class="go" id="lock">Lock in my guesses</button><span class="hint" id="warn" aria-live="polite"></span></p>
+ <p class="row" style="margin-top:20px"><button class="go" id="lock" style="margin-left:240px">Lock in my guesses</button><span class="hint" id="warn" aria-live="polite"></span></p>
  <div id="status" class="status">${statusHTML()}</div>`;
  const sync=()=>{const used=Object.values(local.guesses);app.querySelectorAll("select[data-b]").forEach(s=>[...s.options].forEach(o=>{o.disabled=!!o.value&&used.includes(o.value)&&local.guesses[s.dataset.b]!==o.value}))};
  app.querySelectorAll("select[data-b]").forEach(s=>s.onchange=()=>{if(s.value)local.guesses[s.dataset.b]=s.value;else delete local.guesses[s.dataset.b];sync();

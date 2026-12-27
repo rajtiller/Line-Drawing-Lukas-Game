@@ -82,7 +82,7 @@ function roundScores(meta, players) {
   const s = Object.fromEntries(meta.roster.map(id => [id, 0]));
   meta.order.forEach((owner, b) => {
     for (const g of roster(meta, players)) {
-      if (g.id !== owner && cur(meta, g)?.guesses?.[b] === meta.words[owner]) { s[g.id]++; s[owner]++; }
+      if (g.id !== owner && cur(meta, g)?.guessed && cur(meta, g)?.guesses?.[b] === meta.words[owner]) { s[g.id]++; }
     }
   });
   return s;
@@ -188,7 +188,7 @@ async function run(store, action, b) {
   if (action === "join") {
     const name = cleanName(b.name) || fail(400, "Enter your name.");
     if (active(players).length >= MAX_PLAYERS) fail(400, `This game is full (${MAX_PLAYERS} players).`);
-    if (active(players).some(p => p.name.toLowerCase() === name.toLowerCase())) fail(400, "Someone in this game already has that name. Pick another.");
+    
     const p = await addPlayer(store, code, name);
     return { code, pid: p.id, token: p.token };
   }
@@ -281,7 +281,7 @@ async function run(store, action, b) {
       await save(me);
       if (host) {
         const next = active(players).find(p => p.id !== me.id);
-        if (next) { meta.hostId = next.id; await store.setJSON(metaKey(code), meta); }
+        if (next) {  await store.setJSON(metaKey(code), meta); }
       }
       return { left: true };
     }
