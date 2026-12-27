@@ -168,30 +168,56 @@ flows:
   - name: Leaving and joining mid-round
     players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }, { name: Dee, viewport: phone }, { name: Eve, viewport: phone }]
     max_steps: 40
+    setup:
+      - { player: Ann, fill: "#hname", value: "Ann" }
+      - { player: Ann, tap: "button:has-text('Create game')" }
+      - { player: Ann, save: ".big", as: code }
+      - { player: [Bob, Dee], fill: "#jcode", value: "{{code}}" }
+      - { player: Bob, fill: "#jname", value: "Bob" }
+      - { player: Dee, fill: "#jname", value: "Dee" }
+      - { player: [Bob, Dee], tap: "button:has-text('Join game')" }
+      - { player: Ann, expect_text: "#status", value: "3 players here" }
+      - { player: Ann, select: "#drawSecs", value: "0" }
+      - { player: Ann, select: "#guessSecs", value: "0" }
+      - { player: Ann, tap: "#start" }
+      - { player: [Ann, Bob, Dee], wait_for: "#board" }
     goal: |
-      Ann creates a game with no time limits; Bob and Dee join, Ann starts.
-      While they draw, Eve joins with the code and should wait for the next
-      round. Then Bob leaves mid-round: the others should be able to carry on.
-      Then Ann, the host, leaves: someone else should become host and be able to
-      move the game on. Finish the round, and start the next one with Eve in it.
-      Also try reloading one player's page mid-round.
+      Ann (host), Bob and Dee are in the middle of drawing. Eve joins now, with
+      the game code from the others' header, and should be told to wait for the
+      next round. Bob leaves: the others should be able to carry on. Reload
+      Dee's page: her drawing and word should still be there. Then Ann, the
+      host, leaves: someone else should become host. Finish the round, check the
+      results, and have the new host start the next round with Eve in it.
 
   - name: Timers running out
     players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: phone }]
     max_steps: 25
+    setup:
+      - { player: Ann, fill: "#hname", value: "Ann" }
+      - { player: Ann, tap: "button:has-text('Create game')" }
+      - { player: Ann, save: ".big", as: code }
+      - { player: Bob, fill: "#jcode", value: "{{code}}" }
+      - { player: Bob, fill: "#jname", value: "Bob" }
+      - { player: Bob, tap: "button:has-text('Join game')" }
+      - { player: Ann, expect_text: "#status", value: "2 players here" }
+      - { player: Ann, select: "#drawSecs", value: "45" }
+      - { player: Ann, select: "#guessSecs", value: "60" }
+      - { player: Ann, tap: "#start" }
+      - { player: [Ann, Bob], wait_for: "#board" }
     goal: |
-      Ann creates a game and Bob joins. Set drawing to 45 seconds and guessing
-      to 30 seconds, and start. Both draw a little but nobody presses Done: use
-      waits until drawing ends, and check that the drawings were kept and
-      guessing starts by itself. Then make a guess without locking in, wait for
-      guessing to end, and check that results appear and the guess counted.
+      The 45-second drawing timer is running. Both draw a little, but nobody
+      presses Done: wait until drawing ends, and check that the drawings were
+      kept and guessing starts by itself. Then Ann and Bob each pick a word,
+      but nobody locks in. Wait for the 60-second guessing timer to end, and
+      check that results appear by themselves and that the guesses counted.
 
   - name: Breaking the rules
-    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: desktop }]
-    max_steps: 30
+    players: [{ name: Ann, viewport: phone }, { name: Bob, viewport: desktop }, { name: Dee, viewport: phone }]
+    max_steps: 35
     goal: |
       Try things the game should refuse or handle: joining with a wrong or
       too-short code, no name, a very long name, a name someone already has, and
-      starting alone. Then play a round while double-tapping buttons, using one
-      word for two boards, changing guesses after locking in, and using up the
-      New board button. Look for anything that gets stuck.
+      starting alone. Then play one round with all three, with no time limits,
+      while double-tapping buttons, trying one word for two boards, changing
+      guesses after locking in, and using up the New board button. Look for
+      anything that gets stuck.
