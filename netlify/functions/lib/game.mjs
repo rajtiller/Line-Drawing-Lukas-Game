@@ -43,6 +43,7 @@ const TOTAL_CODES = CODE_CHARS.length ** CODE_LENGTH;
 const ACTIVE_BLOCKED = new Set([...BLOCKED_CODES].filter(c => CODE_VALID_RE.test(c)));
 const AVAILABLE_CODES = TOTAL_CODES - ACTIVE_BLOCKED.size;
 const EMPTY_ROOM_GRACE_MS = 5000; // grace between claiming meta and writing host player doc
+const CODE_REST_MS = 2 * 60 * 1000; // a finished room keeps its code this long, so late requests can't reach a new room
 const MAX_ENUM_CODES = 15000;
 const RANDOM_CODE_TRIES = 30;
 const EXPIRE_CHECK_BATCH = 16;
@@ -128,8 +129,9 @@ function isRoomExpiredWithPlayers(meta, players, now) {
 }
 
 async function isRoomExpired(store, code, meta, now) {
-  if (!meta || meta.finished) return true;
-  if (now - metaLastActive(meta) <= ROOM_TTL_MS) return false;
+  if (!meta) return true;
+  if (now - Math.max(metaLastActive(meta), meta.finished ?? 0) <= CODE_REST_MS) return false;
+  if (meta.finished) return true;
   const players = await loadPlayers(store, code, meta);
   for (const p of players) if (meta.kicked?.includes(p.id)) p.left = true;
   return isRoomExpiredWithPlayers(meta, players, now);
@@ -378,6 +380,15 @@ async function markMetaOnLeave(store, code, g, meId, remaining) {
       await apply(fresh.data, fresh.etag, fresh.hasCas);
     }
   }
+  if (remaining.length) return;
+  // Someone may have joined while the last player was leaving: keep the room open for them.
+  const late = active(await loadPlayers(store, code, g.meta)).filter(p => p.id !== meId && !g.meta.kicked?.includes(p.id));
+  if (!late.length) return;
+  const fresh = await readMeta(store, code);
+  if (fresh?.data.roomId !== g.meta.roomId || !fresh.data.finished) return;
+  delete fresh.data.finished;
+  fresh.data.hostId = late[0].id;
+  await saveMeta(store, code, fresh.data, fresh.hasCas && fresh.etag != null ? { onlyIfMatch: fresh.etag } : undefined);
 }
 
 export async function handle(store, action, body = {}) {
@@ -409,6 +420,11 @@ async function run(store, action, b) {
     if (active(players).length >= MAX_PLAYERS) fail(400, `This game is full (${MAX_PLAYERS} players).`);
     if (active(players).some(p => p.name.toLowerCase() === name.toLowerCase())) fail(400, "Someone in this game already has that name. Pick another.");
     const p = await addPlayer(store, code, name, meta);
+    const still = await readMeta(store, code);
+    if (still?.data.roomId !== meta.roomId || still.data.finished) {
+      await store.setJSON(pKey(code, p.id, meta), { ...p, left: true });
+      fail(410, "That game has ended or expired. Ask the host for a new code.");
+    }
     return { code, pid: p.id, token: p.token };
   }
 

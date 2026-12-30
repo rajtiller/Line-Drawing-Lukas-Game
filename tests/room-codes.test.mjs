@@ -232,7 +232,7 @@ test("concurrent reclaim of an expired room lets only one host win that code", a
   });
 });
 
-test("finished room where everyone leaves becomes free immediately", async () => {
+test("finished room where everyone leaves closes at once and frees its code after a rest", async () => {
   const store = createMemoryStore();
   await withForcedCodes(["PQR"], async () => {
     const alice = await handle(store, "create", { name: "Alice" });
@@ -245,8 +245,15 @@ test("finished room where everyone leaves becomes free immediately", async () =>
     assert.equal(sb.body.isHost, true);
 
     assert.equal((await handle(store, "leave", bob.body)).status, 200);
-    // Now everyone has left -> 410 and immediately reclaimable.
+    // Now everyone has left -> 410.
     assert.equal((await handle(store, "join", { code: "PQR", name: "Eve" })).status, 410);
+
+    await withForcedCodes(["PQR", "VWX"], async () => {
+      // The code rests first, so late requests from the old room can't reach a new one.
+      assert.equal((await handle(store, "create", { name: "Early" })).body.code, "VWX");
+    });
+    const entry = store.data.get("g/PQR/meta");
+    for (const k of ["updated", "created", "finished"]) entry.value[k] -= 3 * 60_000;
 
     await withForcedCodes(["PQR"], async () => {
       const eve = await handle(store, "create", { name: "Eve" });
@@ -268,6 +275,25 @@ test("finished room where everyone leaves becomes free immediately", async () =>
     assert.equal(l1.status, 200);
     assert.equal(l2.status, 200);
     assert.equal((await handle(store, "join", { code: "STU", name: "Three" })).status, 410);
+  });
+});
+
+test("someone joining while the last player leaves is never left in a dead room", async () => {
+  await withForcedCodes(["STU"], async () => {
+    for (let delay = 0; delay < 12; delay++) {
+      const store = createMemoryStore();
+      const slow = new Proxy(store, { get: (t, k) => typeof t[k] !== "function" ? t[k] : async (...a) => {
+        for (let i = 0; i < delay; i++) await null;
+        return t[k](...a);
+      } });
+      const host = await handle(store, "create", { name: "One" });
+      const [join] = await Promise.all([
+        handle(slow, "join", { code: host.body.code, name: "Two" }),
+        handle(store, "leave", host.body),
+      ]);
+      if (join.status === 200) assert.equal((await handle(store, "state", join.body)).status, 200, `delay ${delay}`);
+      else assert.equal(join.status, 410);
+    }
   });
 });
 
