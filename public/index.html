@@ -110,6 +110,9 @@ input[aria-invalid=true]{border-color:var(--bad)}
 #toast.show{display:block}
 .copyrow{display:flex;gap:8px;width:100%;max-width:520px}
 .copyrow input{flex:1}
+.qr{background:#fff;border:2px solid #121a3a;border-radius:16px;padding:10px;width:min(200px,62vw);box-shadow:0 2px 0 #121a3a22,0 10px 30px #1d3fd622}
+.qr svg{display:block;width:100%;height:auto;shape-rendering:crispEdges}
+.qr svg path{fill:#000}
 hr{border:0;border-top:2px dashed var(--line);margin:18px 0}
 @media(max-width:760px){.two,.play{grid-template-columns:minmax(0,1fr)}.play{gap:12px}.play .side{display:contents}.play .side>*{order:2}.play .side>.tip{order:-3}.play .side>.card{order:-2}.play .side>.tools{order:-1}
  .card{transform:none;padding:6px 12px;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}.card small{flex:none}.card b{font-size:30px;flex:1}
@@ -128,6 +131,7 @@ hr{border:0;border-top:2px dashed var(--line);margin:18px 0}
 <header><div><h1>Line Drawing</h1><p>Draw secret words using only the lines on your board.</p><span class="code" id="hcode" hidden></span><button class="hdrbtn" id="leave" hidden>Leave</button></div></header>
 <main id="app"><p class="hint">Loading…</p></main>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/vendor/qrcode.js"></script>
 <script>
 {
 /* ---------- boards (same generator as the server-side seeds expect) ---------- */
@@ -204,6 +208,27 @@ async function api(action,body={}){
  return data;
 }
 
+/* ---------- room codes (keep in sync with netlify/functions/lib/game.mjs) ---------- */
+const CODE_CHARS="ABCDEFGHJKLMNPQRSTUVWXYZ";
+const CODE_LENGTH=3;
+const escapeRE=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const CODE_CHAR_RE=new RegExp(`[^${escapeRE(CODE_CHARS)}]`,"g");
+const CODE_VALID_RE=new RegExp(`^[${escapeRE(CODE_CHARS)}]{${CODE_LENGTH}}$`);
+const CODE_HAS_LOWER=/[a-z]/.test(CODE_CHARS),CODE_HAS_UPPER=/[A-Z]/.test(CODE_CHARS);
+const CODE_IS_DIGITS=/^[0-9]+$/.test(CODE_CHARS),CODE_IS_LETTERS=/^[A-Za-z]+$/.test(CODE_CHARS);
+const MISSING_LETTERS=CODE_IS_LETTERS?"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").filter(c=>!CODE_CHARS.toUpperCase().includes(c)):[];
+const CODE_KIND=CODE_IS_DIGITS?"numbers":CODE_IS_LETTERS?"letters":"characters";
+const CODE_EXAMPLE=CODE_IS_LETTERS&&CODE_LENGTH===3?"ABC":CODE_IS_LETTERS&&CODE_LENGTH===4?"ABCD":CODE_IS_DIGITS&&CODE_LENGTH===3?"042":Array.from({length:CODE_LENGTH},(_,i)=>CODE_CHARS[i%CODE_CHARS.length]).join("");
+const CODE_MSG=MISSING_LETTERS.length?`Game codes are ${CODE_LENGTH} letters (no ${MISSING_LETTERS.join(" or ")}), like ${CODE_EXAMPLE}.`:`Game codes are ${CODE_LENGTH} ${CODE_KIND}, like ${CODE_EXAMPLE}.`;
+const normalizeCode=s=>{s=String(s??"").replace(/\s+/g,"");if(CODE_HAS_UPPER&&!CODE_HAS_LOWER)s=s.toUpperCase();else if(CODE_HAS_LOWER&&!CODE_HAS_UPPER)s=s.toLowerCase();return s};
+const isValidCode=c=>CODE_VALID_RE.test(c);
+const isGone=e=>e.status===403||e.status===404||e.status===410;
+function qrSVG(url,code){
+ if(typeof window.qrcode!=="function")return"";
+ const qr=window.qrcode(0,"M");qr.addData(url);qr.make();
+ return qr.createSvgTag({cellSize:1,margin:4,scalable:true}).replace("<svg ",`<svg role="img" aria-label="${esc(`QR code to join game ${code}`)}" `);
+}
+
 /* ---------- state ---------- */
 let offset=0,flushed=false,lastLate=0,gen=0,practice=null;
 let V=null,sig="",local={round:0,seed:null,traced:[],guesses:{}},undoStack=[],pollT=null,busy=false;
@@ -221,7 +246,7 @@ function signature(v){
 async function poll(){
  if(!sess||busy)return;const g=gen;
  try{const v=await api("state");if(g===gen&&sess)apply(v)}
- catch(e){if(g!==gen)return;if(e.status===403||e.status===404){exitGame(e.message)}else toast("Connection problem. Retrying…")}
+ catch(e){if(g!==gen)return;if(isGone(e)){exitGame(e.message)}else toast("Connection problem. Retrying…")}
 }
 function apply(v){
  offset=v.now-Date.now();
@@ -263,22 +288,23 @@ function setBusy(btn,on,label){if(!btn)return;btn.disabled=on;if(on){btn.setAttr
 async function act(action,body,btn,label){
  const g=gen;busy=true;setBusy(btn,true,label);
  try{const v=await api(action,body);if(g===gen&&v&&v.phase)apply(v);return v}
- catch(e){if(g===gen){if(e.status===403||e.status===404)exitGame(e.message);else toast(e.message)}}
+ catch(e){if(g===gen){if(isGone(e))exitGame(e.message);else toast(e.message)}}
  finally{busy=false;if(btn?.isConnected)setBusy(btn,false)}
 }
 function resetLocal(){local={round:0,seed:null,traced:[],guesses:{}};undoStack=[];sig="";V=null;flushed=false}
-function enterGame(r){gen++;practice=null;resetLocal();setSess(r);history.replaceState(null,"","?g="+r.code);startPolling()}
+function enterGame(r){gen++;practice=null;resetLocal();setSess(r);history.replaceState(null,"","?g="+encodeURIComponent(r.code));startPolling()}
 function exitGame(msg){gen++;clearInterval(pollT);clearTimeout(saveT);setSess(null);resetLocal();history.replaceState(null,"",location.pathname);qs.delete("g");home(msg)}
 
 /* ---------- home ---------- */
 function home(msg){
  scrollTo(0,0);lastScreen="";clearInterval(pollT);sig="";practice=null;hcode.hidden=true;leaveBtn.hidden=true;
- const code=(qs.get("g")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
+ const rawG=normalizeCode(qs.get("g")||"");
+ const code=isValidCode(rawG)?rawG:"";
  app.innerHTML=`<div class="two">
  <section class="panel">
   <p class="lead">Draw your secret word using <b>only the lines on your board</b>, then guess everyone else's. Everyone plays on their own phone.</p>
   <h2>Join a game</h2>
-  <form id="joinf" novalidate><div class="opt"><label for="jcode">Game code</label><input id="jcode" class="codein" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="next" value="${esc(code)}" placeholder="ABCD" aria-describedby="jcode-err"><p class="ferr" id="jcode-err" aria-live="polite"></p></div>
+  <form id="joinf" novalidate><div class="opt"><label for="jcode">Game code</label><input id="jcode" class="codein" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" enterkeyhint="next" value="${esc(code)}" placeholder="${esc(CODE_EXAMPLE)}" aria-describedby="jcode-err"><p class="ferr" id="jcode-err" aria-live="polite"></p></div>
   <div class="opt"><label for="jname">Your name</label><input id="jname" maxlength="16" autocomplete="nickname" enterkeyhint="go" aria-describedby="jname-err"><p class="ferr" id="jname-err" aria-live="polite"></p></div>
   <button class="go" type="submit">Join game</button></form>
   <hr>
@@ -298,25 +324,33 @@ function home(msg){
    <li>Then match each drawing to a word. Watch out for decoys. You get a point for each right guess, and for each player who guesses yours.</li>
   </ol>
  </section></div>`;
- if(!matchMedia("(max-width:760px)").matches||code)document.getElementById(code?"jname":"jcode").focus({preventScroll:true});
- if(msg)toast(msg);
  const err=(id,m)=>{document.getElementById(id+"-err").textContent=m||"";document.getElementById(id).setAttribute("aria-invalid",m?"true":"false");if(m)document.getElementById(id).focus()};
+ if(rawG&&!code)err("jcode","That link's game code isn't valid. "+CODE_MSG);
+ else if(!matchMedia("(max-width:760px)").matches||code)document.getElementById(code?"jname":"jcode").focus({preventScroll:true});
+ if(msg)toast(msg);
  const ci=document.getElementById("jcode");
- ci.addEventListener("input",()=>{const v=ci.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);if(v!==ci.value)ci.value=v;err("jcode")});
+ ci.addEventListener("input",()=>{
+  const raw=normalizeCode(ci.value);
+  const badLetter=MISSING_LETTERS.length&&MISSING_LETTERS.some(c=>raw.includes(c));
+  const v=raw.replace(CODE_CHAR_RE,"").slice(0,CODE_LENGTH);
+  if(v!==ci.value)ci.value=v;
+  err("jcode",badLetter?`Game codes don't use ${MISSING_LETTERS.join(" or ")}.`:"");
+ });
  ["jname","hname"].forEach(id=>document.getElementById(id).addEventListener("input",()=>err(id)));
  const submit=async(e,form,action,body,fields,label)=>{
   e.preventDefault();const btn=form.querySelector("button[type=submit]");if(btn.disabled)return;
   setBusy(btn,true,label);
   try{sess=null;enterGame(await api(action,body))}
   catch(x){setBusy(btn,false);
-   if(x.status===404&&fields.code)err(fields.code,x.message);
+   if((x.status===404||x.status===410)&&fields.code)err(fields.code,x.message);
+   else if(x.status===400&&/code/i.test(x.message)&&fields.code)err(fields.code,x.message);
    else if(/name/i.test(x.message)&&fields.name)err(fields.name,x.message);
    else toast(x.message)}
  };
  document.getElementById("joinf").onsubmit=e=>{
-  const c=ci.value.trim().toUpperCase(),n=document.getElementById("jname").value.trim();
+  const c=normalizeCode(ci.value),n=document.getElementById("jname").value.trim();
   err("jcode");err("jname");
-  if(!/^[A-Z]{4}$/.test(c)){e.preventDefault();return err("jcode",c?"Game codes are 4 letters, like ABCD.":"Enter the game code.")}
+  if(!isValidCode(c)){e.preventDefault();return err("jcode",c?CODE_MSG:"Enter the game code.")}
   if(!n){e.preventDefault();return err("jname","Enter your name.")}
   submit(e,e.target,"join",{code:c,name:n},{code:"jcode",name:"jname"},"Joining…");
  };
@@ -360,10 +394,11 @@ function settingsHTML(){
 
 /* ---------- lobby ---------- */
 function vLobby(){
- const v=V,link=location.origin+location.pathname+"?g="+v.code;
+ const v=V,link=location.origin+location.pathname+"?g="+encodeURIComponent(v.code);
  app.innerHTML=`<div class="center">
   <p class="hint">Game code</p><div class="big">${esc(v.code)}</div>
-  <p>Send this link to everyone, or have them enter the code on this site.</p>
+  <div class="qr" id="qr">${qrSVG(link,v.code)}</div>
+  <p>Scan to join, send this link, or enter the code on this site.</p>
   <div class="copyrow"><input id="link" readonly value="${esc(link)}" aria-label="Invite link"><button id="copy">Copy</button></div>
  </div>
  <div class="two">
@@ -560,8 +595,8 @@ leaveBtn.onclick=()=>{
 addEventListener("pointerdown",()=>{if(buzzOn()&&!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(_){}}},{once:true});
 
 /* ---------- boot ---------- */
-const urlCode=(qs.get("g")||"").toUpperCase();
-if(sess&&(!urlCode||urlCode===sess.code)){history.replaceState(null,"","?g="+sess.code);startPolling()}
+const urlCode=normalizeCode(qs.get("g")||"");
+if(sess&&(!urlCode||urlCode===sess.code)){history.replaceState(null,"","?g="+encodeURIComponent(sess.code));startPolling()}
 else home();
 }
 </script>
